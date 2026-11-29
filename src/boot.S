@@ -10,7 +10,7 @@ _start:
  mov %dl,boot_drive
  mov $66,%al
  out %al,$0xe9
- # read a fixed, contiguous 32 KiB kernel from sectors 2..65 via INT 13 extensions
+ # read a fixed, contiguous 56 KiB kernel from sectors 2..113 via INT 13 extensions
  mov $0x42,%ah
  mov boot_drive,%dl
  mov $dap,%si
@@ -98,7 +98,7 @@ gdt_descriptor:
 .align 4
 dap:
  .byte 0x10,0
- .word 96
+ .word 112
  .word 0x0000,0x1000
  .quad 1
 boot_drive: .byte 0
