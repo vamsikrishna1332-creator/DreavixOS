@@ -1,0 +1,13 @@
+name: Browser protocol unit tests
+on:
+  push:
+  pull_request:
+jobs:
+  protocol:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile and run native protocol unit tests
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer src/net_protocol.c src/web_render.c tests/test_browser_protocol.c -o browser-protocol-test
+          ./browser-protocol-test
