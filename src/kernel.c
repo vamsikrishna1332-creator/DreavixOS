@@ -91,7 +91,7 @@ static int web_bridge_get(const char *url){
  int received=0;
  while(n<WEB_MAX_TEXT-1&&serial_get(&c)){
   received++;
-  if(c=='\0'){if(received%8)serial_put('A');break;}
+  if(c=='\0'){serial_put('A');break;}
   if(c!='\r')web_text[n++]=c;
   if(received%8==0)serial_put('A');
  }
