@@ -198,6 +198,7 @@ static void frame(int x,int y,int w,int h,const char *title){rect(x,y,w,h,RGB(27
 static void draw_terminal(void){int x=sw/8,y=sh/8,w=sw*3/4,h=sh*3/4;frame(x,y,w,h,"DREAVIX TERMINAL");text(x+18,y+52,"NATIVE COMMAND CONSOLE  -  TYPE HELP",RGB(107,242,211),1);int rows=(h-132)/17;if(rows>19)rows=19;int start=history_count-rows;if(start<0)start=0;for(int j=start;j<history_count;j++)text(x+18,y+75+(j-start)*17,history[j],RGB(227,216,249),1);char prompt[146]="DREAVIX> ";append(prompt,command,sizeof(prompt));text(x+18,y+h-33,prompt,RGB(128,241,199),1);}
 static int file_list(int *items){int count=0;for(int i=0;i<ENTRY_COUNT;i++)if(entries[i].used&&entries[i].parent==cwd)items[count++]=i;return count;}
 static void draw_files(void){int x=sw/7,y=sh/9,w=sw*5/7,h=sh*7/9;frame(x,y,w,h,"DREAVIX FILES");char path[128];path_text(cwd,path,sizeof(path));text(x+18,y+52,path,RGB(158,215,254),2);text(x+18,y+h-62,"UP/DOWN SELECT  ENTER OPEN  BACKSPACE UP",RGB(186,181,221),1);text(x+18,y+h-43,"N NEW FILE   M NEW FOLDER   R RENAME   D DELETE",RGB(186,181,221),1);int items[ENTRY_COUNT],count=file_list(items);if(file_sel>=count)file_sel=count?count-1:0;if(file_sel<file_top)file_top=file_sel;if(file_sel>=file_top+18)file_top=file_sel-17;int end=file_top+18;if(end>count)end=count;for(int j=file_top;j<end;j++){int i=items[j],cy=y+98+(j-file_top)*21;if(j==file_sel)rect(x+10,cy-5,w-20,20,RGB(67,48,115));text(x+22,cy,entries[i].type==2?"[D]":"[F]",RGB(98,214,230),1);text(x+61,cy,entries[i].name,RGB(250,240,255),1);if(entries[i].type==1){char size[16];intstring(entries[i].size,size);text(x+w-85,cy,size,RGB(206,190,228),1);}}if(!count)text(x+24,y+107,"DIRECTORY EMPTY",RGB(201,190,234),1);if(file_mode){rect(x+32,y+h/2-35,w-64,78,RGB(68,43,112));text(x+42,y+h/2-20,file_mode==1?"NEW FILE NAME":file_mode==2?"NEW FOLDER NAME":"RENAME",RGB(241,222,252),1);text(x+42,y+h/2+3,file_input,RGB(117,240,204),2);}}
+static void redraw(void);
 static void draw_browser(void){
  int x=sw/10,y=sh/12,w=sw*4/5,h=sh*5/6;
  frame(x,y,w,h,"DREAVIX BROWSER");
@@ -210,7 +211,7 @@ static void draw_browser(void){
  rect(x+12,y+100,w-24,h-116,RGB(242,239,251));
  text(x+38,y+134,"DREAVIX BROWSER",RGB(65,35,129),3);
  text(x+38,y+190,"NATIVE BROWSER SHELL",RGB(66,58,108),2);
- text(x+38,y+230,"ADDRESS BAR: CLICK OR PRESS CTRL+L",RGB(66,58,108),1);
+ text(x+38,y+230,"ADDRESS BAR: CLICK TO EDIT",RGB(66,58,108),1);
  text(x+38,y+252,"ENTER: NAVIGATE   ESC: DESKTOP",RGB(66,58,108),1);
  text(x+38,y+285,browser_notice,RGB(154,48,91),1);
  text(x+38,y+320,"NETWORKING: NOT YET AVAILABLE",RGB(66,58,108),1);
