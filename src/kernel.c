@@ -186,15 +186,16 @@ static void mouse_click(void){int y=mouse_y,x=mouse_x;if(ui){int ox=ui==1?sw/8:u
 static void mouse_input(uint8_t b){if(mouse_bytes==0&&!(b&8))return;mouse_packet[mouse_bytes++]=b;if(mouse_bytes<3)return;mouse_bytes=0;uint8_t f=mouse_packet[0];if(f&0xc0)return;int dx=(int8_t)mouse_packet[1],dy=(int8_t)mouse_packet[2];mouse_erase();mouse_x+=dx;mouse_y-=dy;if(mouse_x<0)mouse_x=0;if(mouse_y<0)mouse_y=0;if(mouse_x>sw-16)mouse_x=sw-16;if(mouse_y>sh-16)mouse_y=sh-16;mouse_draw();int new_left=(f&1)!=0;if(new_left&&!mouse_left)mouse_click();mouse_left=new_left;}
 
 void kernel_main(Video *video){
+    outb(0xe9,'K');
     for(uint8_t *p=&__bss_start;p<&__bss_end;p++)*p=0;
     if(video->bpp!=32||video->width<640||video->height<480){volatile uint8_t *v=(volatile uint8_t*)0xa0000;for(unsigned i=0;i<64000;i++)v[i]=(uint8_t)((i/320/8)%16);for(;;)__asm__ volatile("hlt");}
     fb=(volatile uint32_t*)(uintptr_t)video->address;stride=video->pitch/4;sw=video->width;sh=video->height;
     memzero(entries,sizeof(entries));memzero(history,sizeof(history));
-    fs_ready=fs_load();
+    fs_ready=fs_load();outb(0xe9,fs_ready?'F':'f');
     terminal_line("WELCOME TO DREAVIXOS GENESIS");
     terminal_line("NATIVE X86 SYSTEM - NO HOST OPERATING SYSTEM");
     terminal_line(fs_ready?"DISK-BACKED FILESYSTEM ONLINE":"DISK OFFLINE: FILE COMMANDS DISABLED");
     terminal_line("TYPE HELP FOR COMMANDS");
-    mouse_init();draw();
+    mouse_init();draw();outb(0xe9,'G');
     for(;;){uint8_t status=inb(0x64);if(status&1){uint8_t value=inb(0x60);if(status&0x20)mouse_input(value);else keyboard(value);}__asm__ volatile("pause");}
 }
