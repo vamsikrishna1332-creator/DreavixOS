@@ -40,6 +40,13 @@ def add(name, parent, folder=False, data=b''):
 root = 65535
 docs = add('Documents', root, folder=True)
 add('Downloads', root, folder=True)
+apps = add('Apps', root, folder=True)
+add('Hello.dapp', apps, data=(
+    b'DAPP1\n'
+    b'PRINT HELLO FROM DRAEVIX NATIVE APP\n'
+    b'PRINT FILES AND APPS ARE WORKING\n'
+    b'EXIT\n'
+))
 add('DreavixOS.txt', root, data=(
     b'DreavixOS GENESIS\n'
     b'Native hobby operating system.\n'
