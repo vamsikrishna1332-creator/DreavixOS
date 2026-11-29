@@ -49,6 +49,7 @@ static inline void outb(uint16_t port,uint8_t b){__asm__ volatile("outb %0,%1"::
 static inline void outw(uint16_t port,uint16_t w){__asm__ volatile("outw %0,%1"::"a"(w),"Nd"(port));}
 void *memcpy(void *dest,const void *src,size_t n){uint8_t *d=dest;const uint8_t *s=src;while(n--)*d++=*s++;return dest;}
 static void memcopy(void *dest,const void *src,unsigned n){(void)memcpy(dest,src,n);}
+void *memset(void *dest,int value,size_t n){volatile uint8_t *p=(volatile uint8_t*)dest;while(n--)*p++=(uint8_t)value;return dest;}
 static void memzero(void *dest,unsigned n){uint8_t *d=dest;while(n--)*d++=0;}
 static int slen(const char *s){int i=0;while(s[i])i++;return i;}
 static int eq(const char *a,const char *b){while(*a&&*b&&*a==*b){a++;b++;}return *a==*b;}
@@ -185,7 +186,7 @@ static void mouse_init(void){ps2_cmd(0xa8);ps2_cmd(0x20);if(!ps2_wait_output())r
 static void mouse_click(void){int y=mouse_y,x=mouse_x;if(ui){int ox=ui==1?sw/8:ui==2?sw/4:sw/7,oy=ui==1?sh/8:ui==2?sh/4:sh/9;int ww=ui==1?sw*3/4:ui==2?sw/2:sw*5/7;if(x>ox+ww-44&&x<ox+ww&&y>=oy&&y<oy+42){open_ui(0);return;}}if(ui==0){if(x<103&&y<5*96+40){int index=y/96;if(index==0||index==4)open_ui(3);else if(index==1)open_ui(2);else open_ui(1);}else if(y>sh-45&&x>sw/2-175&&x<sw/2+176){int i=(x-(sw/2-175))/39;open_ui(i==2?3:i==4?2:1);}}else if(ui==3){int ox=sw/7,oy=sh/9,ww=sw*5/7;if(x>ox+10&&x<ox+ww-10&&y>oy+90&&y<oy+90+18*21){int list=file_top+(y-(oy+90))/21;int items[ENTRY_COUNT],count=file_list(items);if(list<count){file_sel=list;redraw();}}}}
 static void mouse_input(uint8_t b){if(mouse_bytes==0&&!(b&8))return;mouse_packet[mouse_bytes++]=b;if(mouse_bytes<3)return;mouse_bytes=0;uint8_t f=mouse_packet[0];if(f&0xc0)return;int dx=(int8_t)mouse_packet[1],dy=(int8_t)mouse_packet[2];mouse_erase();mouse_x+=dx;mouse_y-=dy;if(mouse_x<0)mouse_x=0;if(mouse_y<0)mouse_y=0;if(mouse_x>sw-16)mouse_x=sw-16;if(mouse_y>sh-16)mouse_y=sh-16;mouse_draw();int new_left=(f&1)!=0;if(new_left&&!mouse_left)mouse_click();mouse_left=new_left;}
 
-void kernel_main(Video *video){
+__attribute__((section(".text.entry"))) void kernel_main(Video *video){
     outb(0xe9,'K');
     for(uint8_t *p=&__bss_start;p<&__bss_end;p++)*p=0;
     if(video->bpp!=32||video->width<640||video->height<480){volatile uint8_t *v=(volatile uint8_t*)0xa0000;for(unsigned i=0;i<64000;i++)v[i]=(uint8_t)((i/320/8)%16);for(;;)__asm__ volatile("hlt");}
