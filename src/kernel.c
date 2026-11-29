@@ -60,6 +60,7 @@ static inline void outb(uint16_t port,uint8_t b){__asm__ volatile("outb %0,%1"::
 static inline void outw(uint16_t port,uint16_t w){__asm__ volatile("outw %0,%1"::"a"(w),"Nd"(port));}
 static inline void outl(uint16_t port,uint32_t value){__asm__ volatile("outl %0,%1"::"a"(value),"Nd"(port));}
 static inline uint32_t inl(uint16_t port){uint32_t value;__asm__ volatile("inl %1,%0":"=a"(value):"Nd"(port));return value;}
+static int starts(const char *s,const char *prefix);
 /* COM1 host-assisted web transport. HTTPS is verified by the host bridge,
  * not by the DRAEVIX kernel. Do not use for passwords or sensitive sessions. */
 #define WEB_MAX_TEXT 4096
