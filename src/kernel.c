@@ -45,6 +45,10 @@ static int history_count=0;
 static char command[128];
 static unsigned cmdlen=0;
 static char status_msg[90]="";
+static char browser_url[128]="dreavix://home";
+static char browser_history[8][128]={{"dreavix://home"}};
+static int browser_pos=0,browser_count=1,browser_edit=0;
+static char browser_notice[100]="OFFLINE - NETWORK STACK NOT INSTALLED";
 
 static inline uint8_t inb(uint16_t port){uint8_t b;__asm__ volatile("inb %1,%0":"=a"(b):"Nd"(port));return b;}
 static inline uint16_t inw(uint16_t port){uint16_t b;__asm__ volatile("inw %1,%0":"=a"(b):"Nd"(port));return b;}
@@ -194,10 +198,42 @@ static void frame(int x,int y,int w,int h,const char *title){rect(x,y,w,h,RGB(27
 static void draw_terminal(void){int x=sw/8,y=sh/8,w=sw*3/4,h=sh*3/4;frame(x,y,w,h,"DREAVIX TERMINAL");text(x+18,y+52,"NATIVE COMMAND CONSOLE  -  TYPE HELP",RGB(107,242,211),1);int rows=(h-132)/17;if(rows>19)rows=19;int start=history_count-rows;if(start<0)start=0;for(int j=start;j<history_count;j++)text(x+18,y+75+(j-start)*17,history[j],RGB(227,216,249),1);char prompt[146]="DREAVIX> ";append(prompt,command,sizeof(prompt));text(x+18,y+h-33,prompt,RGB(128,241,199),1);}
 static int file_list(int *items){int count=0;for(int i=0;i<ENTRY_COUNT;i++)if(entries[i].used&&entries[i].parent==cwd)items[count++]=i;return count;}
 static void draw_files(void){int x=sw/7,y=sh/9,w=sw*5/7,h=sh*7/9;frame(x,y,w,h,"DREAVIX FILES");char path[128];path_text(cwd,path,sizeof(path));text(x+18,y+52,path,RGB(158,215,254),2);text(x+18,y+h-62,"UP/DOWN SELECT  ENTER OPEN  BACKSPACE UP",RGB(186,181,221),1);text(x+18,y+h-43,"N NEW FILE   M NEW FOLDER   R RENAME   D DELETE",RGB(186,181,221),1);int items[ENTRY_COUNT],count=file_list(items);if(file_sel>=count)file_sel=count?count-1:0;if(file_sel<file_top)file_top=file_sel;if(file_sel>=file_top+18)file_top=file_sel-17;int end=file_top+18;if(end>count)end=count;for(int j=file_top;j<end;j++){int i=items[j],cy=y+98+(j-file_top)*21;if(j==file_sel)rect(x+10,cy-5,w-20,20,RGB(67,48,115));text(x+22,cy,entries[i].type==2?"[D]":"[F]",RGB(98,214,230),1);text(x+61,cy,entries[i].name,RGB(250,240,255),1);if(entries[i].type==1){char size[16];intstring(entries[i].size,size);text(x+w-85,cy,size,RGB(206,190,228),1);}}if(!count)text(x+24,y+107,"DIRECTORY EMPTY",RGB(201,190,234),1);if(file_mode){rect(x+32,y+h/2-35,w-64,78,RGB(68,43,112));text(x+42,y+h/2-20,file_mode==1?"NEW FILE NAME":file_mode==2?"NEW FOLDER NAME":"RENAME",RGB(241,222,252),1);text(x+42,y+h/2+3,file_input,RGB(117,240,204),2);}}
+static void draw_browser(void){
+ int x=sw/10,y=sh/12,w=sw*4/5,h=sh*5/6;
+ frame(x,y,w,h,"DREAVIX BROWSER");
+ rect(x+12,y+48,w-24,44,RGB(46,35,86));
+ rect(x+18,y+55,28,28,RGB(91,72,146));text(x+28,y+62,"<",RGB(255,255,255),1);
+ rect(x+51,y+55,28,28,RGB(91,72,146));text(x+61,y+62,">",RGB(255,255,255),1);
+ rect(x+84,y+55,28,28,RGB(91,72,146));text(x+94,y+62,"R",RGB(255,255,255),1);
+ rect(x+118,y+55,w-150,28,browser_edit?RGB(103,83,161):RGB(26,22,60));
+ text(x+127,y+64,browser_url,RGB(241,245,255),1);
+ rect(x+12,y+100,w-24,h-116,RGB(242,239,251));
+ text(x+38,y+134,"DREAVIX BROWSER",RGB(65,35,129),3);
+ text(x+38,y+190,"NATIVE BROWSER SHELL",RGB(66,58,108),2);
+ text(x+38,y+230,"ADDRESS BAR: CLICK OR PRESS CTRL+L",RGB(66,58,108),1);
+ text(x+38,y+252,"ENTER: NAVIGATE   ESC: DESKTOP",RGB(66,58,108),1);
+ text(x+38,y+285,browser_notice,RGB(154,48,91),1);
+ text(x+38,y+320,"NETWORKING: NOT YET AVAILABLE",RGB(66,58,108),1);
+ text(x+38,y+340,"HTML/CSS/TLS: NOT YET AVAILABLE",RGB(66,58,108),1);
+}
+static void browser_navigate(void){
+ browser_edit=0;
+ if(!browser_url[0])scopy(browser_url,"dreavix://home",sizeof(browser_url));
+ if(eq(browser_url,"dreavix://home"))scopy(browser_notice,"WELCOME TO THE OFFLINE START PAGE",sizeof(browser_notice));
+ else scopy(browser_notice,"CANNOT LOAD URL - NETWORKING UNAVAILABLE",sizeof(browser_notice));
+ if(browser_pos<7){browser_pos++;browser_count=browser_pos+1;}else{for(int i=1;i<8;i++)scopy(browser_history[i-1],browser_history[i],128);browser_pos=7;browser_count=8;}
+ scopy(browser_history[browser_pos],browser_url,128);
+}
+static void browser_key(uint8_t sc,char letter){
+ if(sc==0x0e&&browser_edit){int n=slen(browser_url);if(n)browser_url[n-1]=0;}
+ else if(sc==0x1c)browser_navigate();
+ else if(letter&&browser_edit){int n=slen(browser_url);if(n<sizeof(browser_url)-2){browser_url[n]=letter;browser_url[n+1]=0;}}
+ redraw();
+}
 static void draw_about(void){int x=sw/4,y=sh/4,w=sw/2,h=sh/2;frame(x,y,w,h,"ABOUT DREAVIX");text(x+24,y+68,"DREAVIXOS 3.0 GENESIS",RGB(208,163,255),2);text(x+24,y+110,"STANDALONE 32 BIT X86 KERNEL",RGB(205,228,247),1);text(x+24,y+134,"NO LINUX / NO PYTHON RUNTIME",RGB(205,228,247),1);text(x+24,y+165,"PROJECT: VAMSIKRISHNA1332-CREATOR",RGB(154,237,225),1);text(x+24,y+192,"AI ASSISTANCE: OPENAI CHATGPT",RGB(154,237,225),1);text(x+24,y+231,fs_ready?"PERSISTENT DRIVE: READY":"PERSISTENT DRIVE: UNAVAILABLE",RGB(250,214,168),1);}
 static void mouse_erase(void){if(!mouse_ready)return;for(int j=0;j<16;j++)for(int i=0;i<16;i++)if((unsigned)(mouse_x+i)<(unsigned)sw&&(unsigned)(mouse_y+j)<(unsigned)sh)pixel(mouse_x+i,mouse_y+j,cursor_cache[j*16+i]);}
 static void mouse_draw(void){if(!mouse_ready)return;for(int j=0;j<16;j++)for(int i=0;i<16;i++){int x=mouse_x+i,y=mouse_y+j;cursor_cache[j*16+i]=readpixel(x,y);}for(int j=0;j<15;j++)for(int i=0;i<13-j/2;i++)if(i==0||j==0||i==12-j/2||i<3)pixel(mouse_x+i,mouse_y+j,RGB(250,250,255));}
-static void draw(void){desktop();if(ui==1)draw_terminal();else if(ui==2)draw_about();else if(ui==3)draw_files();if(status_msg[0]){rect(0,sh-67,sw,23,RGB(42,26,95));text(16,sh-60,status_msg,RGB(248,227,255),1);}mouse_draw();}
+static void draw(void){desktop();if(ui==1)draw_terminal();else if(ui==2)draw_about();else if(ui==3)draw_files();else if(ui==4)draw_browser();if(status_msg[0]){rect(0,sh-67,sw,23,RGB(42,26,95));text(16,sh-60,status_msg,RGB(248,227,255),1);}mouse_draw();}
 static void redraw(void){draw();}
 static void open_ui(int mode){ui=mode;file_mode=0;status_msg[0]=0;redraw();}
 
@@ -207,7 +243,7 @@ static void files_key(uint8_t sc,char letter){if(file_mode){int n=slen(file_inpu
     else if(letter=='n'||letter=='N'||letter=='m'||letter=='M'||letter=='r'||letter=='R'){file_mode=(letter=='n'||letter=='N')?1:(letter=='m'||letter=='M')?2:3;file_input[0]=0;}
     else if((letter=='d'||letter=='D')&&file_sel<count){if(fs_remove(items[file_sel]))scopy(status_msg,"DELETED",sizeof(status_msg));else scopy(status_msg,"DELETE FAILED - FOLDER NOT EMPTY",sizeof(status_msg));}
     redraw();}
-static void keyboard(uint8_t sc){if(sc==0x2a||sc==0x36){shifted=1;return;}if(sc==0xaa||sc==0xb6){shifted=0;return;}if(sc&128)return;if(sc==0x3a){caps^=1;return;}if(sc==0x01){open_ui(0);return;}if(sc==0x3b){open_ui(1);return;}if(sc==0x3c){open_ui(2);return;}if(sc==0x3d){open_ui(3);return;}char c=key_decode(sc);if(ui==3){files_key(sc,c);return;}if(ui!=1)return;if(sc==0x0e&&cmdlen){command[--cmdlen]=0;}else if(sc==0x1c){command[cmdlen]=0;run_command(command);command[0]=0;cmdlen=0;}else if(c&&cmdlen<sizeof(command)-2){command[cmdlen++]=c;command[cmdlen]=0;}redraw();}
+static void keyboard(uint8_t sc){if(sc==0x2a||sc==0x36){shifted=1;return;}if(sc==0xaa||sc==0xb6){shifted=0;return;}if(sc&128)return;if(sc==0x3a){caps^=1;return;}if(sc==0x01){open_ui(0);return;}if(sc==0x3b){open_ui(1);return;}if(sc==0x3c){open_ui(2);return;}if(sc==0x3d){open_ui(3);return;}char c=key_decode(sc);if(ui==3){files_key(sc,c);return;}if(ui==4){browser_key(sc,c);return;}if(ui!=1)return;if(sc==0x0e&&cmdlen){command[--cmdlen]=0;}else if(sc==0x1c){command[cmdlen]=0;run_command(command);command[0]=0;cmdlen=0;}else if(c&&cmdlen<sizeof(command)-2){command[cmdlen++]=c;command[cmdlen]=0;}redraw();}
 
 /* PS/2 auxiliary mouse, optional: nonfatal if missing. */
 static int ps2_wait_input(void){for(int i=0;i<200000;i++)if(!(inb(0x64)&2))return 1;return 0;}
@@ -216,7 +252,7 @@ static void ps2_cmd(uint8_t b){if(ps2_wait_input())outb(0x64,b);}
 static void ps2_data(uint8_t b){if(ps2_wait_input())outb(0x60,b);}
 static void mouse_send(uint8_t b){ps2_cmd(0xd4);ps2_data(b);if(ps2_wait_output())(void)inb(0x60);}
 static void mouse_init(void){ps2_cmd(0xa8);ps2_cmd(0x20);if(!ps2_wait_output())return;uint8_t b=inb(0x60);ps2_cmd(0x60);ps2_data((uint8_t)(b|2));mouse_send(0xf6);mouse_send(0xf4);mouse_ready=1;mouse_x=sw/2;mouse_y=sh/2;}
-static void mouse_click(void){int y=mouse_y,x=mouse_x;if(ui){int ox=ui==1?sw/8:ui==2?sw/4:sw/7,oy=ui==1?sh/8:ui==2?sh/4:sh/9;int ww=ui==1?sw*3/4:ui==2?sw/2:sw*5/7;if(x>ox+ww-44&&x<ox+ww&&y>=oy&&y<oy+42){open_ui(0);return;}}if(ui==0){if(x<103&&y<5*96+40){int index=y/96;if(index==0||index==4)open_ui(3);else if(index==1)open_ui(2);else open_ui(1);}else if(y>sh-45&&x>sw/2-175&&x<sw/2+176){int i=(x-(sw/2-175))/39;open_ui(i==2?3:i==4?2:1);}}else if(ui==3){int ox=sw/7,oy=sh/9,ww=sw*5/7;if(x>ox+10&&x<ox+ww-10&&y>oy+90&&y<oy+90+18*21){int list=file_top+(y-(oy+90))/21;int items[ENTRY_COUNT],count=file_list(items);if(list<count){file_sel=list;redraw();}}}}
+static void mouse_click(void){int y=mouse_y,x=mouse_x;if(ui){int ox=ui==1?sw/8:ui==2?sw/4:ui==4?sw/10:sw/7,oy=ui==1?sh/8:ui==2?sh/4:ui==4?sh/12:sh/9;int ww=ui==1?sw*3/4:ui==2?sw/2:ui==4?sw*4/5:sw*5/7;if(x>ox+ww-44&&x<ox+ww&&y>=oy&&y<oy+42){open_ui(0);return;}}if(ui==0){if(x<103&&y<5*96+40){int index=y/96;if(index==0||index==4)open_ui(3);else if(index==1)open_ui(2);else if(index==3)open_ui(4);else open_ui(1);}else if(y>sh-45&&x>sw/2-175&&x<sw/2+176){int i=(x-(sw/2-175))/39;open_ui(i==2?3:i==3?4:i==4?2:1);}}else if(ui==4){int ox=sw/10,oy=sh/12;if(y>oy+55&&y<oy+85){if(x>ox+118&&x<ox+sw*4/5-32){browser_edit=1;}else if(x>ox+18&&x<ox+46&&browser_pos>0){browser_pos--;scopy(browser_url,browser_history[browser_pos],sizeof(browser_url));}else if(x>ox+51&&x<ox+79&&browser_pos+1<browser_count){browser_pos++;scopy(browser_url,browser_history[browser_pos],sizeof(browser_url));}else if(x>ox+84&&x<ox+112){browser_navigate();}redraw();}}else if(ui==3){int ox=sw/7,oy=sh/9,ww=sw*5/7;if(x>ox+10&&x<ox+ww-10&&y>oy+90&&y<oy+90+18*21){int list=file_top+(y-(oy+90))/21;int items[ENTRY_COUNT],count=file_list(items);if(list<count){file_sel=list;redraw();}}}}
 static void mouse_input(uint8_t b){if(mouse_bytes==0&&!(b&8))return;mouse_packet[mouse_bytes++]=b;if(mouse_bytes<3)return;mouse_bytes=0;uint8_t f=mouse_packet[0];if(f&0xc0)return;int dx=(int8_t)mouse_packet[1],dy=(int8_t)mouse_packet[2];mouse_erase();mouse_x+=dx;mouse_y-=dy;if(mouse_x<0)mouse_x=0;if(mouse_y<0)mouse_y=0;if(mouse_x>sw-16)mouse_x=sw-16;if(mouse_y>sh-16)mouse_y=sh-16;mouse_draw();int new_left=(f&1)!=0;if(new_left&&!mouse_left)mouse_click();mouse_left=new_left;}
 
 __attribute__((section(".text.entry"))) void kernel_main(Video *video){
