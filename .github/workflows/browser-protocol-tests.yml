@@ -13,6 +13,10 @@ jobs:
           ./browser-protocol-test
       - name: Test host web bridge security checks
         run: python3 -m unittest discover -s tests -p 'test_web_bridge.py'
+      - name: Test native application format detection
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined src/app_formats.c tests/test_app_formats.c -o app-format-test
+          ./app-format-test
       - name: Test HTTP and TLS record parser
         run: |
           cc -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer src/http_client.c src/tls_record.c tests/test_http_tls.c -o http-tls-test
