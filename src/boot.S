@@ -8,12 +8,16 @@ _start:
  mov %ax,%ss
  mov $0x7c00,%sp
  mov %dl,boot_drive
+ mov $66,%al
+ out %al,$0xe9
  # read a fixed, contiguous 32 KiB kernel from sectors 2..65 via INT 13 extensions
  mov $0x42,%ah
  mov boot_drive,%dl
  mov $dap,%si
  int $0x13
  jc disk_error
+ mov $68,%al
+ out %al,$0xe9
  # query VESA mode 0x118 (1024x768x32) into 0x8000
  mov $0x4f01,%ax
  mov $0x0118,%cx
@@ -42,6 +46,8 @@ _start:
  int $0x10
  cmp $0x004f,%ax
  jne vga_fallback
+ mov $86,%al
+ out %al,$0xe9
  jmp enter_pm
 vga_fallback:
  mov $0x13,%ax
@@ -52,6 +58,8 @@ vga_fallback:
  movw $200,0x7008
  movb $8,0x700a
 enter_pm:
+ mov $80,%al
+ out %al,$0xe9
  cli
  lgdt gdt_descriptor
  mov %cr0,%eax
@@ -73,6 +81,8 @@ halt: hlt
  jmp halt
 .code16
 disk_error:
+ mov $69,%al
+ out %al,$0xe9
  mov $0xe0,%al
  out %al,$0x80
  jmp disk_error
