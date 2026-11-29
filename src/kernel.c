@@ -229,7 +229,55 @@ static void desktop(void){
 static void frame(int x,int y,int w,int h,const char *title){rect(x,y,w,h,RGB(27,18,59));rect(x,y,w,39,RGB(91,31,158));outline(x,y,w,h,RGB(143,82,200));text(x+17,y+12,title,RGB(248,245,255),2);text(x+w-34,y+12,"X",RGB(255,154,178),2);}
 static void draw_terminal(void){int x=sw/8,y=sh/8,w=sw*3/4,h=sh*3/4;frame(x,y,w,h,"DREAVIX TERMINAL");text(x+18,y+52,"NATIVE COMMAND CONSOLE  -  TYPE HELP",RGB(107,242,211),1);int rows=(h-132)/17;if(rows>19)rows=19;int start=history_count-rows;if(start<0)start=0;for(int j=start;j<history_count;j++)text(x+18,y+75+(j-start)*17,history[j],RGB(227,216,249),1);char prompt[146]="DREAVIX> ";append(prompt,command,sizeof(prompt));text(x+18,y+h-33,prompt,RGB(128,241,199),1);}
 static int file_list(int *items){int count=0;for(int i=0;i<ENTRY_COUNT;i++)if(entries[i].used&&entries[i].parent==cwd)items[count++]=i;return count;}
-static void draw_files(void){int x=sw/7,y=sh/9,w=sw*5/7,h=sh*7/9;frame(x,y,w,h,"DREAVIX FILES");char path[128];path_text(cwd,path,sizeof(path));text(x+18,y+52,path,RGB(158,215,254),2);text(x+18,y+h-62,"UP/DOWN SELECT  ENTER OPEN  BACKSPACE UP",RGB(186,181,221),1);text(x+18,y+h-43,"N NEW FILE   M NEW FOLDER   R RENAME   D DELETE",RGB(186,181,221),1);int items[ENTRY_COUNT],count=file_list(items);if(file_sel>=count)file_sel=count?count-1:0;if(file_sel<file_top)file_top=file_sel;if(file_sel>=file_top+18)file_top=file_sel-17;int end=file_top+18;if(end>count)end=count;for(int j=file_top;j<end;j++){int i=items[j],cy=y+98+(j-file_top)*21;if(j==file_sel)rect(x+10,cy-5,w-20,20,RGB(67,48,115));text(x+22,cy,entries[i].type==2?"[D]":"[F]",RGB(98,214,230),1);text(x+61,cy,entries[i].name,RGB(250,240,255),1);if(entries[i].type==1){char size[16];intstring(entries[i].size,size);text(x+w-85,cy,size,RGB(206,190,228),1);}}if(!count)text(x+24,y+107,"DIRECTORY EMPTY",RGB(201,190,234),1);if(file_mode){rect(x+32,y+h/2-35,w-64,78,RGB(68,43,112));text(x+42,y+h/2-20,file_mode==1?"NEW FILE NAME":file_mode==2?"NEW FOLDER NAME":"RENAME",RGB(241,222,252),1);text(x+42,y+h/2+3,file_input,RGB(117,240,204),2);}}
+static void browser_round_rect(int x,int y,int w,int h,int r,uint32_t color);
+static void draw_files(void){
+ int x=sw/7,y=sh/9,w=sw*5/7,h=sh*7/9;
+ browser_round_rect(x+6,y+8,w,h,15,RGB(27,18,58));
+ browser_round_rect(x,y,w,h,14,RGB(250,249,254));
+ browser_round_rect(x,y,w,57,14,RGB(78,51,148));
+ rect(x,y+36,w,21,RGB(78,51,148));
+ text(x+22,y+21,"DRAEVIX  /  FILES",RGB(255,255,255),2);
+ browser_round_rect(x+w-47,y+13,30,29,7,RGB(242,217,231));
+ text(x+w-38,y+22,"X",RGB(151,62,99),1);
+ rect(x,y+57,w,55,RGB(241,238,249));
+ char path[128];path_text(cwd,path,sizeof(path));
+ browser_round_rect(x+20,y+69,w-40,31,8,RGB(255,255,255));
+ text(x+33,y+80,path,RGB(73,55,125),1);
+ rect(x+0,y+112,142,h-170,RGB(237,233,247));
+ text(x+18,y+135,"QUICK ACCESS",RGB(106,84,149),1);
+ text(x+19,y+171,"HOME",RGB(82,62,136),1);
+ text(x+19,y+203,"DOCUMENTS",RGB(82,62,136),1);
+ text(x+19,y+235,"DOWNLOADS",RGB(82,62,136),1);
+ text(x+19,y+282,"F3  FILES",RGB(120,109,150),1);
+ text(x+19,y+304,"F4  WEB",RGB(120,109,150),1);
+ text(x+159,y+133,"NAME",RGB(111,101,143),1);
+ text(x+w-91,y+133,"SIZE",RGB(111,101,143),1);
+ rect(x+151,y+147,w-166,1,RGB(222,217,235));
+ int items[ENTRY_COUNT],count=file_list(items);
+ if(file_sel>=count)file_sel=count?count-1:0;
+ if(file_sel<file_top)file_top=file_sel;
+ int rows=(h-238)/26;if(rows<1)rows=1;
+ if(file_sel>=file_top+rows)file_top=file_sel-rows+1;
+ int end=file_top+rows;if(end>count)end=count;
+ for(int j=file_top;j<end;j++){
+  int i=items[j],cy=y+159+(j-file_top)*26;
+  if(j==file_sel)browser_round_rect(x+152,cy-5,w-166,25,6,RGB(222,214,245));
+  browser_round_rect(x+163,cy-2,20,18,4,entries[i].type==2?RGB(224,183,97):RGB(106,163,216));
+  text(x+169,cy+4,entries[i].type==2?"D":"F",RGB(255,255,255),1);
+  text(x+192,cy+3,entries[i].name,RGB(58,49,94),1);
+  if(entries[i].type==1){char size[16];intstring(entries[i].size,size);text(x+w-92,cy+3,size,RGB(105,94,135),1);}
+ }
+ if(!count)text(x+180,y+206,"THIS FOLDER IS EMPTY",RGB(132,120,155),1);
+ rect(x,y+h-58,w,58,RGB(239,235,249));
+ text(x+18,y+h-43,"UP/DOWN  ENTER OPEN  BACKSPACE UP",RGB(85,67,131),1);
+ text(x+18,y+h-24,"N FILE   M FOLDER   R RENAME   D DELETE",RGB(85,67,131),1);
+ if(file_mode){
+  browser_round_rect(x+68,y+h/2-56,w-136,112,12,RGB(85,59,151));
+  text(x+87,y+h/2-35,file_mode==1?"NEW FILE":file_mode==2?"NEW FOLDER":"RENAME",RGB(255,255,255),2);
+  browser_round_rect(x+87,y+h/2-4,w-174,39,8,RGB(250,248,255));
+  text(x+99,y+h/2+9,file_input,RGB(65,42,130),1);
+ }
+}
 static void redraw(void);
 static void browser_round_rect(int x,int y,int w,int h,int r,uint32_t color){
  if(w<=0||h<=0)return;
