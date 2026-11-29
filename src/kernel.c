@@ -25,7 +25,7 @@ typedef char entry_size_must_be_64[(sizeof(Entry)==64)?1:-1];
 extern uint8_t __bss_start, __bss_end;
 
 static volatile uint32_t *fb;
-static int sw=1024,sh=768,stride=1024;
+static int sw=1024,sh=768,stride=1024,pitchbytes=4096,depth=32;
 static Entry entries[ENTRY_COUNT];
 static uint8_t sector[512],fbuf[MAX_FILE];
 static uint16_t cwd=ROOT;
@@ -90,7 +90,18 @@ static const uint8_t glyphs[48][7]={
 {0,2,4,8,4,2,0},{0,0,31,0,31,0,0},{0,4,10,17,0,0,0},{0,0,0,0,0,0,4},{0,4,0,0,4,0,0}
 };
 static int glyph(char c){if(c>='A'&&c<='Z')return c-'A';if(c>='a'&&c<='z')return c-'a';if(c>='0'&&c<='9')return 26+c-'0';if(c=='!')return 37;if(c=='-')return 38;if(c=='.')return 39;if(c==':')return 40;if(c=='/')return 41;if(c=='<')return 43;if(c=='=')return 44;if(c=='^')return 45;if(c==',')return 46;if(c=='|')return 47;return 36;}
-static void pixel(int x,int y,uint32_t c){if((unsigned)x<(unsigned)sw&&(unsigned)y<(unsigned)sh)fb[y*stride+x]=c;}
+static void pixel(int x,int y,uint32_t c){
+    if((unsigned)x>=(unsigned)sw||(unsigned)y>=(unsigned)sh)return;
+    if(depth==32){fb[y*stride+x]=c;return;}
+    volatile uint8_t *p=((volatile uint8_t*)fb)+y*pitchbytes+x*3;
+    p[0]=(uint8_t)c;p[1]=(uint8_t)(c>>8);p[2]=(uint8_t)(c>>16);
+}
+static uint32_t readpixel(int x,int y){
+    if((unsigned)x>=(unsigned)sw||(unsigned)y>=(unsigned)sh)return 0;
+    if(depth==32)return fb[y*stride+x];
+    volatile uint8_t *p=((volatile uint8_t*)fb)+y*pitchbytes+x*3;
+    return RGB(p[2],p[1],p[0]);
+}
 static void rect(int x,int y,int w,int h,uint32_t c){if(w<=0||h<=0)return;for(int j=0;j<h;j++)for(int i=0;i<w;i++)pixel(x+i,y+j,c);}
 static void outline(int x,int y,int w,int h,uint32_t c){rect(x,y,w,2,c);rect(x,y+h-2,w,2,c);rect(x,y,2,h,c);rect(x+w-2,y,2,h,c);}
 static void circle(int x,int y,int r,uint32_t c){for(int j=-r;j<=r;j++)for(int i=-r;i<=r;i++)if(i*i+j*j<=r*r)pixel(x+i,y+j,c);}
@@ -162,8 +173,8 @@ static void draw_terminal(void){int x=sw/8,y=sh/8,w=sw*3/4,h=sh*3/4;frame(x,y,w,
 static int file_list(int *items){int count=0;for(int i=0;i<ENTRY_COUNT;i++)if(entries[i].used&&entries[i].parent==cwd)items[count++]=i;return count;}
 static void draw_files(void){int x=sw/7,y=sh/9,w=sw*5/7,h=sh*7/9;frame(x,y,w,h,"DREAVIX FILES");char path[128];path_text(cwd,path,sizeof(path));text(x+18,y+52,path,RGB(158,215,254),2);text(x+18,y+h-62,"UP/DOWN SELECT  ENTER OPEN  BACKSPACE UP",RGB(186,181,221),1);text(x+18,y+h-43,"N NEW FILE   M NEW FOLDER   R RENAME   D DELETE",RGB(186,181,221),1);int items[ENTRY_COUNT],count=file_list(items);if(file_sel>=count)file_sel=count?count-1:0;if(file_sel<file_top)file_top=file_sel;if(file_sel>=file_top+18)file_top=file_sel-17;int end=file_top+18;if(end>count)end=count;for(int j=file_top;j<end;j++){int i=items[j],cy=y+98+(j-file_top)*21;if(j==file_sel)rect(x+10,cy-5,w-20,20,RGB(67,48,115));text(x+22,cy,entries[i].type==2?"[D]":"[F]",RGB(98,214,230),1);text(x+61,cy,entries[i].name,RGB(250,240,255),1);if(entries[i].type==1){char size[16];intstring(entries[i].size,size);text(x+w-85,cy,size,RGB(206,190,228),1);}}if(!count)text(x+24,y+107,"DIRECTORY EMPTY",RGB(201,190,234),1);if(file_mode){rect(x+32,y+h/2-35,w-64,78,RGB(68,43,112));text(x+42,y+h/2-20,file_mode==1?"NEW FILE NAME":file_mode==2?"NEW FOLDER NAME":"RENAME",RGB(241,222,252),1);text(x+42,y+h/2+3,file_input,RGB(117,240,204),2);}}
 static void draw_about(void){int x=sw/4,y=sh/4,w=sw/2,h=sh/2;frame(x,y,w,h,"ABOUT DREAVIX");text(x+24,y+68,"DREAVIXOS 3.0 GENESIS",RGB(208,163,255),2);text(x+24,y+110,"STANDALONE 32 BIT X86 KERNEL",RGB(205,228,247),1);text(x+24,y+134,"NO LINUX / NO PYTHON RUNTIME",RGB(205,228,247),1);text(x+24,y+165,"PROJECT: VAMSIKRISHNA1332-CREATOR",RGB(154,237,225),1);text(x+24,y+192,"AI ASSISTANCE: OPENAI CHATGPT",RGB(154,237,225),1);text(x+24,y+231,fs_ready?"PERSISTENT DRIVE: READY":"PERSISTENT DRIVE: UNAVAILABLE",RGB(250,214,168),1);}
-static void mouse_erase(void){if(!mouse_ready)return;for(int j=0;j<16;j++)for(int i=0;i<16;i++)if((unsigned)(mouse_x+i)<(unsigned)sw&&(unsigned)(mouse_y+j)<(unsigned)sh)fb[(mouse_y+j)*stride+(mouse_x+i)]=cursor_cache[j*16+i];}
-static void mouse_draw(void){if(!mouse_ready)return;for(int j=0;j<16;j++)for(int i=0;i<16;i++){int x=mouse_x+i,y=mouse_y+j;cursor_cache[j*16+i]=((unsigned)x<(unsigned)sw&&(unsigned)y<(unsigned)sh)?fb[y*stride+x]:0;}for(int j=0;j<15;j++)for(int i=0;i<13-j/2;i++)if(i==0||j==0||i==12-j/2||i<3)pixel(mouse_x+i,mouse_y+j,RGB(250,250,255));}
+static void mouse_erase(void){if(!mouse_ready)return;for(int j=0;j<16;j++)for(int i=0;i<16;i++)if((unsigned)(mouse_x+i)<(unsigned)sw&&(unsigned)(mouse_y+j)<(unsigned)sh)pixel(mouse_x+i,mouse_y+j,cursor_cache[j*16+i]);}
+static void mouse_draw(void){if(!mouse_ready)return;for(int j=0;j<16;j++)for(int i=0;i<16;i++){int x=mouse_x+i,y=mouse_y+j;cursor_cache[j*16+i]=readpixel(x,y);}for(int j=0;j<15;j++)for(int i=0;i<13-j/2;i++)if(i==0||j==0||i==12-j/2||i<3)pixel(mouse_x+i,mouse_y+j,RGB(250,250,255));}
 static void draw(void){desktop();if(ui==1)draw_terminal();else if(ui==2)draw_about();else if(ui==3)draw_files();if(status_msg[0]){rect(0,sh-67,sw,23,RGB(42,26,95));text(16,sh-60,status_msg,RGB(248,227,255),1);}mouse_draw();}
 static void redraw(void){draw();}
 static void open_ui(int mode){ui=mode;file_mode=0;status_msg[0]=0;redraw();}
@@ -187,10 +198,10 @@ static void mouse_click(void){int y=mouse_y,x=mouse_x;if(ui){int ox=ui==1?sw/8:u
 static void mouse_input(uint8_t b){if(mouse_bytes==0&&!(b&8))return;mouse_packet[mouse_bytes++]=b;if(mouse_bytes<3)return;mouse_bytes=0;uint8_t f=mouse_packet[0];if(f&0xc0)return;int dx=(int8_t)mouse_packet[1],dy=(int8_t)mouse_packet[2];mouse_erase();mouse_x+=dx;mouse_y-=dy;if(mouse_x<0)mouse_x=0;if(mouse_y<0)mouse_y=0;if(mouse_x>sw-16)mouse_x=sw-16;if(mouse_y>sh-16)mouse_y=sh-16;mouse_draw();int new_left=(f&1)!=0;if(new_left&&!mouse_left)mouse_click();mouse_left=new_left;}
 
 __attribute__((section(".text.entry"))) void kernel_main(Video *video){
-    outb(0xe9,'K');
+    outb(0xe9,'K');outb(0xe9,(uint8_t)('0'+video->bpp/8));
     for(uint8_t *p=&__bss_start;p<&__bss_end;p++)*p=0;
-    if(video->bpp!=32||video->width<640||video->height<480){volatile uint8_t *v=(volatile uint8_t*)0xa0000;for(unsigned i=0;i<64000;i++)v[i]=(uint8_t)((i/320/8)%16);for(;;)__asm__ volatile("hlt");}
-    fb=(volatile uint32_t*)(uintptr_t)video->address;stride=video->pitch/4;sw=video->width;sh=video->height;
+    if((video->bpp!=32&&video->bpp!=24)||video->width<640||video->height<480){volatile uint8_t *v=(volatile uint8_t*)0xa0000;for(unsigned i=0;i<64000;i++)v[i]=(uint8_t)((i/320/8)%16);for(;;)__asm__ volatile("hlt");}
+    fb=(volatile uint32_t*)(uintptr_t)video->address;depth=video->bpp;pitchbytes=video->pitch;stride=video->pitch/4;sw=video->width;sh=video->height;
     memzero(entries,sizeof(entries));memzero(history,sizeof(history));
     fs_ready=fs_load();outb(0xe9,fs_ready?'F':'f');
     terminal_line("WELCOME TO DREAVIXOS GENESIS");
