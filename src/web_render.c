@@ -1,0 +1,9 @@
+#include "web_render.h"
+static int eqn(const char *a,const char *b,size_t n){for(size_t i=0;i<n;i++)if(a[i]!=b[i])return 0;return 1;}
+static int lower(int c){return c>='A'&&c<='Z'?c+32:c;}
+static int contains_ci(const char *s,size_t n,const char *needle,size_t m){if(m>n)return 0;for(size_t i=0;i<=n-m;i++){size_t j=0;for(;j<m;j++)if(lower(s[i+j])!=lower(needle[j]))break;if(j==m)return 1;}return 0;}
+int drvx_http_parse(const char *d,size_t n,drvx_http_response *o){if(!d||!o||n<12||!eqn(d,"HTTP/1.",7)||d[7]<'0'||d[7]>'9'||d[8]!=' '||d[9]<'0'||d[9]>'9'||d[10]<'0'||d[10]>'9'||d[11]<'0'||d[11]>'9')return 0;size_t p=0;while(p+3<n&&!(d[p]=='\r'&&d[p+1]=='\n'&&d[p+2]=='\r'&&d[p+3]=='\n'))p++;if(p+3>=n||p>16384)return 0;o->status=(d[9]-'0')*100+(d[10]-'0')*10+d[11]-'0';o->chunked=contains_ci(d,p,"transfer-encoding: chunked",26);o->body=d+p+4;o->body_len=n-p-4;return 1;}
+static int whitespace(char c){return c==' '||c=='\n'||c=='\r'||c=='\t';}
+int drvx_html_to_text(const char *html,size_t n,char *out,size_t cap){if(!html||!out||!cap)return 0;size_t w=0;int tag=0,skip=0;for(size_t i=0;i<n&&w+1<cap;i++){char c=html[i];if(c=='<'){tag=1;if(i+7<n&&contains_ci(html+i,n-i,"<script",7)&&eqn(html+i,"<",1))skip=1;continue;}if(c=='>'){tag=0;continue;}if(tag||skip){if(skip&&i>=8&&contains_ci(html+i,n-i,"</script",8))skip=0;continue;}if(c=='&'){if(i+4<n&&eqn(html+i,"&amp;",5)){out[w++]='&';i+=4;continue;}if(i+3<n&&eqn(html+i,"&lt;",4)){out[w++]='<';i+=3;continue;}}if(whitespace(c)){if(w&&out[w-1]!=' ')out[w++]=' ';}else if((unsigned char)c>=32)out[w++]=c;}out[w]=0;return (int)w;}
+static int hex(char c){if(c>='0'&&c<='9')return c-'0';if(c>='a'&&c<='f')return c-'a'+10;if(c>='A'&&c<='F')return c-'A'+10;return -1;}
+int drvx_css_color(const char *v,size_t n,unsigned *rgb){if(!v||!rgb||n!=7||v[0]!='#')return 0;unsigned x=0;for(size_t i=1;i<7;i++){int h=hex(v[i]);if(h<0)return 0;x=(x<<4)|(unsigned)h;}*rgb=x;return 1;}
