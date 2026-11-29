@@ -3,7 +3,7 @@ LD := ld.lld
 AS := clang
 OBJCOPY := objcopy
 PYTHON ?= python3
-CFLAGS = --target=i386-unknown-elf -m32 -ffreestanding -fno-pic -fno-stack-protector -fno-builtin -nostdlib -O2 -Wall -Wextra
+CFLAGS = --target=i386-unknown-elf -m32 -ffreestanding -fno-pic -fno-stack-protector -fno-builtin -mno-sse -mno-sse2 -mno-mmx -fno-vectorize -fno-slp-vectorize -nostdlib -O2 -Wall -Wextra
 .PHONY: all clean run check
 all: build/draevix.img
 build:
