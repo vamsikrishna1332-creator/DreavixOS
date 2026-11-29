@@ -1,6 +1,7 @@
 /* DreavixOS Genesis: standalone 32-bit x86 hobby kernel (no hosted runtime). */
 #include <stdint.h>
 #include "app_formats.h"
+#include "rtl8139.h"
 #include <stddef.h>
 
 #define RGB(r,g,b) (((uint32_t)(r)<<16)|((uint32_t)(g)<<8)|(uint32_t)(b))
@@ -416,7 +417,7 @@ static void draw_browser(void){
  text(cx-164,y+365,"TYPE AN ADDRESS ABOVE TO EXPLORE",RGB(96,80,133),1);
  browser_round_rect(cx-185,y+418,370,76,12,RGB(248,232,239));
  text(cx-167,y+435,"NETWORK STATUS",RGB(125,52,89),1);
- text(cx-167,y+457,serial_available?"HOST WEB BRIDGE / COM1":"NO HOST BRIDGE - OFFLINE",RGB(150,67,102),1);
+ text(cx-167,y+457,drvx_rtl8139_get_status()->gateway_found?"ETHERNET ARP GATEWAY FOUND":serial_available?"HOST WEB BRIDGE / COM1":"NO GATEWAY - OFFLINE",RGB(150,67,102),1);
  if(web_loaded){
   int left=x+44,top=y+138,limit=y+h-70,at=0,row=0;
   browser_round_rect(x+20,y+122,w-40,h-173,9,RGB(255,255,255));
@@ -487,7 +488,7 @@ __attribute__((section(".text.entry"))) void kernel_main(Video *video){
     if((video->bpp!=32&&video->bpp!=24)||video->width<640||video->height<480){volatile uint8_t *v=(volatile uint8_t*)0xa0000;for(unsigned i=0;i<64000;i++)v[i]=(uint8_t)((i/320/8)%16);for(;;)__asm__ volatile("hlt");}
     fb=(volatile uint32_t*)(uintptr_t)video->address;screen_fb=fb;depth=video->bpp;pitchbytes=video->pitch;stride=video->pitch/4;sw=video->width;sh=video->height;
     memzero(entries,sizeof(entries));memzero(history,sizeof(history));
-    serial_init();pci_scan_network();outb(0xe9,rtl8139_detected?'N':'n');
+    serial_init();pci_scan_network();drvx_rtl8139_init();drvx_rtl8139_arp_probe();outb(0xe9,rtl8139_detected?'N':'n');
     fs_ready=fs_load();outb(0xe9,fs_ready?'F':'f');
     load_wallpaper();outb(0xe9,wallpaper_loaded?'W':'w');
     terminal_line("WELCOME TO DREAVIXOS GENESIS");
@@ -495,5 +496,5 @@ __attribute__((section(".text.entry"))) void kernel_main(Video *video){
     terminal_line(fs_ready?"DISK-BACKED FILESYSTEM ONLINE":"DISK OFFLINE: FILE COMMANDS DISABLED");
     terminal_line("TYPE HELP FOR COMMANDS");
     mouse_init();draw();outb(0xe9,'G');
-    for(;;){uint8_t status=inb(0x64);if(status&1){uint8_t value=inb(0x60);if(status&0x20)mouse_input(value);else keyboard(value);}__asm__ volatile("pause");}
+    for(;;){drvx_rtl8139_poll();uint8_t status=inb(0x64);if(status&1){uint8_t value=inb(0x60);if(status&0x20)mouse_input(value);else keyboard(value);}__asm__ volatile("pause");}
 }
