@@ -11,6 +11,9 @@
 #define DATA_LBA 512u
 #define DATA_BLOCKS 64u
 #define MAX_FILE (DATA_BLOCKS*512u)
+#define WALLPAPER_LBA 9000u
+#define WALLPAPER_SECTORS (1024u*768u*2u/512u)
+#define WALLPAPER_BUFFER ((volatile uint16_t*)(uintptr_t)0x00500000)
 #define ARRAY_SIZE(a) (sizeof(a)/sizeof((a)[0]))
 
 typedef struct __attribute__((packed)) { uint32_t address; uint16_t pitch,width,height; uint8_t bpp; } Video;
@@ -29,7 +32,7 @@ static int sw=1024,sh=768,stride=1024,pitchbytes=4096,depth=32;
 static Entry entries[ENTRY_COUNT];
 static uint8_t sector[512],fbuf[MAX_FILE];
 static uint16_t cwd=ROOT;
-static int fs_ready=0;
+static int fs_ready=0,wallpaper_loaded=0;
 static int ui=0, file_sel=0, file_top=0, file_mode=0;
 static char file_input[40];
 static int mouse_x=540,mouse_y=320,mouse_ready=0,mouse_bytes=0,mouse_left=0;
@@ -140,7 +143,7 @@ static void run_command(char *command_line){
 }
 
 /* Original graphical desktop inspired by the supplied purple Deepin reference. */
-static void wallpaper(void){
+static void wallpaper_fallback(void){
     for(int y=0;y<sh;y++){for(int x=0;x<sw;x++){int red=127-x*113/sw-y*20/sh,blue=224-x*130/sw+y*12/sh;pixel(x,y,RGB(red,0,blue));}}
     int cx=sw*54/100,cy=sh*52/100;
     for(int orbit=0;orbit<6;orbit++){
@@ -164,6 +167,25 @@ static void wallpaper(void){
     circle(sw*34/100,sh*72/100,sh/67,RGB(225,89,224));
     line(sw*34/100+3,sh*72/100,sw*34/100+6,sh*67/100,RGB(251,133,207));
     circle(sw*23/100,sh*80/100,sh/84,RGB(230,114,224));
+}
+static void wallpaper(void){
+    if(!wallpaper_loaded||sw!=1024||sh!=768){wallpaper_fallback();return;}
+    for(int y=0;y<768;y++){
+        for(int x=0;x<1024;x++){
+            uint16_t v=WALLPAPER_BUFFER[y*1024+x];
+            uint8_t r=(uint8_t)(((v>>11)&31)*255/31);
+            uint8_t g=(uint8_t)(((v>>5)&63)*255/63);
+            uint8_t b=(uint8_t)((v&31)*255/31);
+            pixel(x,y,RGB(r,g,b));
+        }
+    }
+}
+static void load_wallpaper(void){
+    for(unsigned s=0;s<WALLPAPER_SECTORS;s++){
+        if(!ata_read(WALLPAPER_LBA+s,sector)){wallpaper_loaded=0;return;}
+        for(unsigned j=0;j<256;j++)WALLPAPER_BUFFER[s*256+j]=(uint16_t)(sector[2*j]|(sector[2*j+1]<<8));
+    }
+    wallpaper_loaded=1;
 }
 static void tile(int x,int y,int id){uint32_t colors[]={RGB(33,108,221),RGB(37,158,154),RGB(73,157,231),RGB(43,96,242),RGB(54,137,180)};rect(x,y,36,36,RGB(60,39,132));rect(x+2,y+2,32,32,colors[id%5]);if(id==0){rect(x+7,y+8,22,15,RGB(37,45,117));rect(x+12,y+25,12,3,RGB(220,229,255));}else if(id==1){rect(x+13,y+7,10,22,RGB(204,238,235));}else if(id==2){text(x+9,y+9,"A",RGB(240,250,255),2);}else if(id==3){circle(x+18,y+17,11,RGB(227,247,255));circle(x+21,y+14,9,RGB(42,99,236));}else{rect(x+7,y+10,22,19,RGB(204,247,255));rect(x+11,y+15,15,10,RGB(8,106,168));}}
 static void dock(void){rect(0,sh-44,sw,44,RGB(170,142,204));rect(0,sh-44,sw,1,RGB(193,157,235));int start=sw/2-175;for(int i=0;i<9;i++){int x=start+i*39;tile(x,sh-39,i%5);}text(13,sh-28,"D",RGB(255,255,255),2);char date[45];datetime(date);text(sw-120,sh-27,date,RGB(30,27,62),1);}
@@ -204,6 +226,7 @@ __attribute__((section(".text.entry"))) void kernel_main(Video *video){
     fb=(volatile uint32_t*)(uintptr_t)video->address;depth=video->bpp;pitchbytes=video->pitch;stride=video->pitch/4;sw=video->width;sh=video->height;
     memzero(entries,sizeof(entries));memzero(history,sizeof(history));
     fs_ready=fs_load();outb(0xe9,fs_ready?'F':'f');
+    load_wallpaper();outb(0xe9,wallpaper_loaded?'W':'w');
     terminal_line("WELCOME TO DREAVIXOS GENESIS");
     terminal_line("NATIVE X86 SYSTEM - NO HOST OPERATING SYSTEM");
     terminal_line(fs_ready?"DISK-BACKED FILESYSTEM ONLINE":"DISK OFFLINE: FILE COMMANDS DISABLED");

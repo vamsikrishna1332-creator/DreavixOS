@@ -18,7 +18,9 @@ build/kernel.elf: build/kernel.o linker.ld
 	$(LD) -m elf_i386 --image-base=0 -T linker.ld -o $@ $<
 build/kernel.bin: build/kernel.elf
 	$(OBJCOPY) -O binary $< $@
-build/draevix.img: build/boot.bin build/kernel.bin
+build/wallpaper.rgb565: tools/wallpaper.py | build
+	$(PYTHON) tools/wallpaper.py $@
+build/draevix.img: build/boot.bin build/kernel.bin build/wallpaper.rgb565
 	$(PYTHON) tools/image.py $^
 check: all
 	$(PYTHON) tools/check_image.py build/draevix.img

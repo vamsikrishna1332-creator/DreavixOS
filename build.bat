@@ -10,7 +10,8 @@ ld.lld -m elf_i386 --image-base=0 -Ttext 0x7c00 --oformat binary -o build\boot.b
 clang --target=i386-unknown-elf -m32 -ffreestanding -fno-pic -fno-stack-protector -fno-builtin -mno-sse -mno-sse2 -mno-mmx -fno-vectorize -fno-slp-vectorize -nostdlib -O2 -Wall -Wextra -c src\kernel.c -o build\kernel.o || exit /b 1
 ld.lld -m elf_i386 --image-base=0 -T linker.ld -o build\kernel.elf build\kernel.o || exit /b 1
 %COPYTOOL% -O binary build\kernel.elf build\kernel.bin || exit /b 1
-python tools\image.py build\boot.bin build\kernel.bin || exit /b 1
+python tools\wallpaper.py build\wallpaper.rgb565 || exit /b 1
+python tools\image.py build\boot.bin build\kernel.bin build\wallpaper.rgb565 || exit /b 1
 python tools\check_image.py build\draevix.img || exit /b 1
 echo Build completed: build\draevix.img
 exit /b 0

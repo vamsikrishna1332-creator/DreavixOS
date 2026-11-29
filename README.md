@@ -4,14 +4,14 @@
 **Development assistance:** OpenAI ChatGPT (AI-assisted code generation; `openai` is **not** a GitHub commit contributor).  
 **License:** No license granted. Copyright remains with the repository owner for the original portions they own.
 
-A freestanding **32-bit x86 hobby operating system** made from a handcrafted BIOS loader, protected-mode C kernel, VBE graphics, PS/2 inputs, native terminal, and a persistent disk-backed file explorer. There is **no Linux kernel, Python shell, Xorg, Wine, or Waydroid** inside the image. The **purple graphical desktop is an original procedural interpretation** of the provided screenshot, not an extraction of third-party art.
+A freestanding **32-bit x86 hobby operating system** made from a handcrafted BIOS loader, protected-mode C kernel, VBE graphics, PS/2 inputs, native terminal, and a persistent disk-backed file explorer. There is **no Linux kernel, Python shell, Xorg, Wine, or Waydroid** inside the image. The **purple graphical desktop is an original generated high-resolution interpretation** of the provided screenshot, not an extraction of third-party art.
 
 ## Current milestone
 
 | Component | Implementation and limits |
 |---|---|
 | Boot | BIOS boot sector reads the kernel from disk, sets VBE `0x118`, enters x86 protected mode |
-| Graphics | 1024 × 768 framebuffer, purple wallpaper, simple orbit design, desktop icons and bottom dock |
+| Graphics | 1024 × 768 framebuffer, original RGB565 orbit-themed wallpaper, desktop icons and bottom dock |
 | Mouse | Experimental PS/2 pointer with click hitboxes, works only in supported emulated PC configurations |
 | Keyboard | Polled PS/2 keyboard with typing, function keys, and file navigation |
 | Files | Custom `DRVXFS1` format on **IDE primary master**, persistent across reboots **when the same writable disk image is reused** |
@@ -88,6 +88,7 @@ linker.ld                   Memory layout and BSS boundaries
 Makefile                    LLVM native build
 build.bat / run.bat         Windows CMD build and QEMU runner
 tools/image.py              Raw disk image + initial file content
+tools/wallpaper.py          Original wallpaper asset generator (Python standard library)
 tools/check_image.py        Static image structure validation
 tools/qemu_smoke.py         Automated QEMU desktop screenshot sanity check
 .github/workflows/build.yml GitHub Actions build/image artifact
@@ -95,7 +96,7 @@ tools/qemu_smoke.py         Automated QEMU desktop screenshot sanity check
 
 ## Safety and technical limits
 
-Use **QEMU only** for this prototype. Do not flash the experimental raw disk image onto your computer. The on-disk filesystem has no crash recovery, transactions, or thorough corruption checks. No USB, Wi-Fi, audio, GPU acceleration, executable loader, networking, multitasking, memory protection, or security isolation yet.
+Use **QEMU only** for this prototype. Do not flash the experimental raw disk image onto your computer. Wallpaper data is stored in a reserved part of the 8 MiB disk image and loaded into RAM at boot. The on-disk filesystem has no crash recovery, transactions, or thorough corruption checks. No USB, Wi-Fi, audio, GPU acceleration, executable loader, networking, multitasking, memory protection, or security isolation yet.
 
 ## Next engineering milestones
 

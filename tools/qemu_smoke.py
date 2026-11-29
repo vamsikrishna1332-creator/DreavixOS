@@ -23,7 +23,7 @@ with tempfile.TemporaryDirectory(prefix='dreavix-qemu-') as td:
             if proc.poll() is not None: raise RuntimeError('QEMU exited early')
             time.sleep(.1)
         assert os.path.exists(sockpath), 'QEMU monitor failed to start'
-        time.sleep(3)
+        time.sleep(8)
         with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as monitor:
             monitor.connect(sockpath)
             monitor.settimeout(3)

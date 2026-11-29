@@ -8,14 +8,18 @@ TABLE_LBA = 129
 DATA_LBA = 512
 DATA_BLOCKS = 64
 IMG_SIZE = 8 * 1024 * 1024
+WALLPAPER_LBA = 9000
 
 boot = Path(sys.argv[1]).read_bytes()
 kernel = Path(sys.argv[2]).read_bytes()
+wallpaper = Path(sys.argv[3]).read_bytes()
 assert len(boot) == 512 and boot[-2:] == b'\x55\xaa', 'invalid BIOS boot sector'
 assert len(kernel) <= BOOT_SECTORS * 512, 'kernel exceeds bootloader read limit'
 image = bytearray(IMG_SIZE)
 image[:512] = boot
 image[512:512+len(kernel)] = kernel
+assert len(wallpaper) == 1024*768*2, 'invalid wallpaper size'
+image[WALLPAPER_LBA*512:WALLPAPER_LBA*512+len(wallpaper)] = wallpaper
 image[128*512:128*512+8] = b'DRVXFS1\x00'
 entries = []
 
