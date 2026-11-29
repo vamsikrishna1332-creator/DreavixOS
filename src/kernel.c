@@ -58,6 +58,16 @@ static inline uint8_t inb(uint16_t port){uint8_t b;__asm__ volatile("inb %1,%0":
 static inline uint16_t inw(uint16_t port){uint16_t b;__asm__ volatile("inw %1,%0":"=a"(b):"Nd"(port));return b;}
 static inline void outb(uint16_t port,uint8_t b){__asm__ volatile("outb %0,%1"::"a"(b),"Nd"(port));}
 static inline void outw(uint16_t port,uint16_t w){__asm__ volatile("outw %0,%1"::"a"(w),"Nd"(port));}
+static inline void outl(uint16_t port,uint32_t value){__asm__ volatile("outl %0,%1"::"a"(value),"Nd"(port));}
+static inline uint32_t inl(uint16_t port){uint32_t value;__asm__ volatile("inl %1,%0":"=a"(value):"Nd"(port));return value;}
+static int rtl8139_detected=0;
+static void pci_scan_network(void){
+ for(unsigned bus=0;bus<256;bus++)for(unsigned slot=0;slot<32;slot++){
+  outl(0xcf8,0x80000000u|(bus<<16)|(slot<<11));
+  uint32_t id=inl(0xcfc);
+  if(id==0x813910ecu){rtl8139_detected=1;return;}
+ }
+}
 void *memcpy(void *dest,const void *src,size_t n){uint8_t *d=dest;const uint8_t *s=src;while(n--)*d++=*s++;return dest;}
 static void memcopy(void *dest,const void *src,unsigned n){(void)memcpy(dest,src,n);}
 void *memset(void *dest,int value,size_t n){volatile uint8_t *p=(volatile uint8_t*)dest;while(n--)*p++=(uint8_t)value;return dest;}
@@ -355,7 +365,7 @@ static void draw_browser(void){
  text(cx-164,y+365,"TYPE AN ADDRESS ABOVE TO EXPLORE",RGB(96,80,133),1);
  browser_round_rect(cx-185,y+418,370,76,12,RGB(248,232,239));
  text(cx-167,y+435,"NETWORK STATUS",RGB(125,52,89),1);
- text(cx-167,y+457,"OFFLINE - DRIVER / TCP NOT READY",RGB(150,67,102),1);
+ text(cx-167,y+457,rtl8139_detected?"RTL8139 FOUND - TCP NOT READY":"NO RTL8139 - NETWORK OFFLINE",RGB(150,67,102),1);
  if(!eq(browser_url,"dreavix://home")){
   browser_round_rect(cx-185,y+511,370,42,10,RGB(239,235,249));
   text(cx-165,y+527,browser_notice,RGB(115,65,144),1);
@@ -411,6 +421,7 @@ __attribute__((section(".text.entry"))) void kernel_main(Video *video){
     if((video->bpp!=32&&video->bpp!=24)||video->width<640||video->height<480){volatile uint8_t *v=(volatile uint8_t*)0xa0000;for(unsigned i=0;i<64000;i++)v[i]=(uint8_t)((i/320/8)%16);for(;;)__asm__ volatile("hlt");}
     fb=(volatile uint32_t*)(uintptr_t)video->address;screen_fb=fb;depth=video->bpp;pitchbytes=video->pitch;stride=video->pitch/4;sw=video->width;sh=video->height;
     memzero(entries,sizeof(entries));memzero(history,sizeof(history));
+    pci_scan_network();outb(0xe9,rtl8139_detected?'N':'n');
     fs_ready=fs_load();outb(0xe9,fs_ready?'F':'f');
     load_wallpaper();outb(0xe9,wallpaper_loaded?'W':'w');
     terminal_line("WELCOME TO DREAVIXOS GENESIS");
