@@ -1,5 +1,6 @@
 /* DreavixOS Genesis: standalone 32-bit x86 hobby kernel (no hosted runtime). */
 #include <stdint.h>
+#include "app_formats.h"
 #include <stddef.h>
 
 #define RGB(r,g,b) (((uint32_t)(r)<<16)|((uint32_t)(g)<<8)|(uint32_t)(b))
@@ -201,16 +202,28 @@ static void run_dapp(const char *name){
  else report("APP FINISHED");
 }
 
+static void inspect_app(const char *name){
+ int i=resolve(name);
+ if(i<0||i==(int)ROOT||entries[i].type!=1){report_error("FILE NOT FOUND");return;}
+ int n=fs_read_file(i,fbuf);
+ if(n<0){report_error("READ FAILED");return;}
+ drvx_app_kind kind=drvx_app_detect(fbuf,(size_t)n);
+ report(drvx_app_kind_name(kind));
+ if(kind==DRVX_APP_PE32||kind==DRVX_APP_PE64)report("EXE EXECUTION NEEDS PE LOADER AND WIN32 RUNTIME");
+ else if(kind==DRVX_APP_APK)report("APK EXECUTION NEEDS ANDROID RUNTIME");
+ else if(kind==DRVX_APP_DAPP1)report("USE RUN <PATH> TO EXECUTE DAPP1");
+}
 /* Genuine kernel command dispatcher, not a simulated POSIX shell. */
 static void run_command(char *command_line){
     char original[128];scopy(original,strip(command_line),sizeof(original));
     if(!original[0])return;
     char echoed[84]="DRAEVIX> ";append(echoed,original,sizeof(echoed));terminal_line(echoed);
     char *arg=original;while(*arg&&*arg!=' ')arg++;if(*arg){*arg++=0;arg=strip(arg);}else arg="";
-    if(eq(original,"help")){terminal_line("HELP CLEAR LS DIR PWD CD CAT TYPE");terminal_line("TOUCH MKDIR WRITE RM ECHO DATE RUN");terminal_line("VER UNAME ABOUT REBOOT SHUTDOWN");terminal_line("F1 TERMINAL F2 ABOUT F3 FILES");}
+    if(eq(original,"help")){terminal_line("HELP CLEAR LS DIR PWD CD CAT TYPE");terminal_line("TOUCH MKDIR WRITE RM ECHO DATE RUN INSPECT");terminal_line("VER UNAME ABOUT REBOOT SHUTDOWN");terminal_line("F1 TERMINAL F2 ABOUT F3 FILES");}
     else if(eq(original,"clear")||eq(original,"cls"))history_count=0;
     else if(eq(original,"about")||eq(original,"ver")||eq(original,"version")||eq(original,"uname"))report("DREAVIXOS GENESIS - NATIVE X86 KERNEL");
     else if(eq(original,"run"))run_dapp(arg);
+    else if(eq(original,"inspect"))inspect_app(arg);
     else if(eq(original,"echo"))report(arg);
     else if(eq(original,"date")){char s[45];datetime(s);report(s);}
     else if(eq(original,"pwd")){char path[128];path_text(cwd,path,sizeof(path));report(path);}
