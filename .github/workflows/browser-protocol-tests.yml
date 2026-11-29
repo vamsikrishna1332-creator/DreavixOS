@@ -11,6 +11,8 @@ jobs:
         run: |
           cc -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer src/net_protocol.c src/web_render.c tests/test_browser_protocol.c -o browser-protocol-test
           ./browser-protocol-test
+      - name: Test host web bridge security checks
+        run: python3 -m unittest discover -s tests -p 'test_web_bridge.py'
       - name: Test HTTP and TLS record parser
         run: |
           cc -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer src/http_client.c src/tls_record.c tests/test_http_tls.c -o http-tls-test

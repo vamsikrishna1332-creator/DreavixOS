@@ -52,7 +52,7 @@ static char status_msg[90]="";
 static char browser_url[128]="dreavix://home";
 static char browser_history[8][128]={{"dreavix://home"}};
 static int browser_pos=0,browser_count=1,browser_edit=0;
-static char browser_notice[100]="OFFLINE - NETWORK STACK NOT INSTALLED";
+static char browser_notice[100]="HOST WEB BRIDGE OPTIONAL";
 
 static inline uint8_t inb(uint16_t port){uint8_t b;__asm__ volatile("inb %1,%0":"=a"(b):"Nd"(port));return b;}
 static inline uint16_t inw(uint16_t port){uint16_t b;__asm__ volatile("inw %1,%0":"=a"(b):"Nd"(port));return b;}
@@ -60,6 +60,44 @@ static inline void outb(uint16_t port,uint8_t b){__asm__ volatile("outb %0,%1"::
 static inline void outw(uint16_t port,uint16_t w){__asm__ volatile("outw %0,%1"::"a"(w),"Nd"(port));}
 static inline void outl(uint16_t port,uint32_t value){__asm__ volatile("outl %0,%1"::"a"(value),"Nd"(port));}
 static inline uint32_t inl(uint16_t port){uint32_t value;__asm__ volatile("inl %1,%0":"=a"(value):"Nd"(port));return value;}
+static int starts(const char *s,const char *prefix);
+/* COM1 host-assisted web transport. HTTPS is verified by the host bridge,
+ * not by the DRAEVIX kernel. Do not use for passwords or sensitive sessions. */
+#define WEB_MAX_TEXT 4096
+static char web_text[WEB_MAX_TEXT];
+static int web_loaded=0;
+static int serial_available=0;
+static void serial_init(void){
+ outb(0x3f9,0);outb(0x3fb,0x80);outb(0x3f8,1);outb(0x3f9,0);
+ outb(0x3fb,3);outb(0x3fa,0xc7);outb(0x3fc,3);
+ serial_available=(inb(0x3fd)!=0xff);
+}
+static int serial_put(char c){
+ for(unsigned i=0;i<2000000;i++)if(inb(0x3fd)&0x20){outb(0x3f8,(uint8_t)c);return 1;}
+ return 0;
+}
+static int serial_get(char *c){
+ for(unsigned i=0;i<10000000;i++)if(inb(0x3fd)&1){*c=(char)inb(0x3f8);return 1;}
+ return 0;
+}
+static int web_bridge_get(const char *url){
+ if(!serial_available)return 0;
+ const char *p=url;if(!starts(p,"http://")&&!starts(p,"https://"))return 0;
+ for(int i=0;p[i];i++)if((unsigned char)p[i]<33||(unsigned char)p[i]>126)return 0;
+ const char *prefix="GET ";while(*prefix)if(!serial_put(*prefix++))return 0;
+ for(int i=0;p[i];i++)if(!serial_put(p[i]))return 0;
+ if(!serial_put('\n'))return 0;
+ int n=0;char c;
+ int received=0;
+ while(n<WEB_MAX_TEXT-1&&serial_get(&c)){
+  received++;
+  if(c=='\0'){serial_put('A');break;}
+  if(c!='\r')web_text[n++]=c;
+  if(received%8==0)serial_put('A');
+ }
+ web_text[n]=0;
+ return n>0;
+}
 static int rtl8139_detected=0;
 static void pci_scan_network(void){
  for(unsigned bus=0;bus<256;bus++)for(unsigned slot=0;slot<32;slot++){
@@ -365,7 +403,19 @@ static void draw_browser(void){
  text(cx-164,y+365,"TYPE AN ADDRESS ABOVE TO EXPLORE",RGB(96,80,133),1);
  browser_round_rect(cx-185,y+418,370,76,12,RGB(248,232,239));
  text(cx-167,y+435,"NETWORK STATUS",RGB(125,52,89),1);
- text(cx-167,y+457,rtl8139_detected?"RTL8139 FOUND - TCP NOT READY":"NO RTL8139 - NETWORK OFFLINE",RGB(150,67,102),1);
+ text(cx-167,y+457,serial_available?"HOST WEB BRIDGE / COM1":"NO HOST BRIDGE - OFFLINE",RGB(150,67,102),1);
+ if(web_loaded){
+  int left=x+44,top=y+138,limit=y+h-70,at=0,row=0;
+  browser_round_rect(x+20,y+122,w-40,h-173,9,RGB(255,255,255));
+  text(left,top,"WEB PAGE TEXT  /  HOST VERIFIED",RGB(87,58,155),1);
+  top+=27;
+  while(web_text[at]&&top+13<limit&&row++<32){
+   char line[110];int j=0;
+   while(web_text[at]&&web_text[at]!='\n'&&j<92)line[j++]=web_text[at++];
+   if(web_text[at]=='\n')at++;
+   line[j]=0;text(left,top,line,RGB(65,55,90),1);top+=16;
+  }
+ }
  if(!eq(browser_url,"dreavix://home")){
   browser_round_rect(cx-185,y+511,370,42,10,RGB(239,235,249));
   text(cx-165,y+527,browser_notice,RGB(115,65,144),1);
@@ -375,8 +425,11 @@ static void draw_browser(void){
 static void browser_navigate(void){
  browser_edit=0;
  if(!browser_url[0])scopy(browser_url,"dreavix://home",sizeof(browser_url));
- if(eq(browser_url,"dreavix://home"))scopy(browser_notice,"WELCOME TO THE OFFLINE START PAGE",sizeof(browser_notice));
- else scopy(browser_notice,"CANNOT LOAD URL - NETWORKING UNAVAILABLE",sizeof(browser_notice));
+ if(eq(browser_url,"dreavix://home")){web_loaded=0;scopy(browser_notice,"WELCOME TO THE OFFLINE START PAGE",sizeof(browser_notice));}
+ else{
+  web_loaded=web_bridge_get(browser_url);
+  scopy(browser_notice,web_loaded?"LOADED VIA HOST WEB BRIDGE":"WEB BRIDGE UNAVAILABLE",sizeof(browser_notice));
+ }
  if(browser_pos<7){browser_pos++;browser_count=browser_pos+1;}else{for(int i=1;i<8;i++)scopy(browser_history[i-1],browser_history[i],128);browser_pos=7;browser_count=8;}
  scopy(browser_history[browser_pos],browser_url,128);
 }
@@ -421,7 +474,7 @@ __attribute__((section(".text.entry"))) void kernel_main(Video *video){
     if((video->bpp!=32&&video->bpp!=24)||video->width<640||video->height<480){volatile uint8_t *v=(volatile uint8_t*)0xa0000;for(unsigned i=0;i<64000;i++)v[i]=(uint8_t)((i/320/8)%16);for(;;)__asm__ volatile("hlt");}
     fb=(volatile uint32_t*)(uintptr_t)video->address;screen_fb=fb;depth=video->bpp;pitchbytes=video->pitch;stride=video->pitch/4;sw=video->width;sh=video->height;
     memzero(entries,sizeof(entries));memzero(history,sizeof(history));
-    pci_scan_network();outb(0xe9,rtl8139_detected?'N':'n');
+    serial_init();pci_scan_network();outb(0xe9,rtl8139_detected?'N':'n');
     fs_ready=fs_load();outb(0xe9,fs_ready?'F':'f');
     load_wallpaper();outb(0xe9,wallpaper_loaded?'W':'w');
     terminal_line("WELCOME TO DREAVIXOS GENESIS");
