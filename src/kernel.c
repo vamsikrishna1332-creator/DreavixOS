@@ -88,7 +88,13 @@ static int web_bridge_get(const char *url){
  for(int i=0;p[i];i++)if(!serial_put(p[i]))return 0;
  if(!serial_put('\n'))return 0;
  int n=0;char c;
- while(n<WEB_MAX_TEXT-1&&serial_get(&c)){if(c=='\0')break;if(c=='\r')continue;web_text[n++]=c;}
+ int received=0;
+ while(n<WEB_MAX_TEXT-1&&serial_get(&c)){
+  received++;
+  if(c=='\0'){if(received%8)serial_put('A');break;}
+  if(c!='\r')web_text[n++]=c;
+  if(received%8==0)serial_put('A');
+ }
  web_text[n]=0;
  return n>0;
 }
