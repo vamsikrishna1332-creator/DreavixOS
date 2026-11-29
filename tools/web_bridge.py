@@ -99,7 +99,10 @@ def serve(conn):
                         reply = "ERROR: " + str(exc)[:180]
                 # The guest uses a 5x7 ASCII font.
                 payload = reply.encode("ascii", errors="replace")[:MAX_TEXT] + b"\0"
-                conn.sendall(payload)
+                for offset in range(0, len(payload), 8):
+                    conn.sendall(payload[offset:offset + 8])
+                    if conn.recv(1) != b'A':
+                        return
             elif len(pending) < 1200 and b >= 32:
                 pending.append(b)
             else:
