@@ -191,6 +191,7 @@ static void load_wallpaper(void){
     }
     wallpaper_loaded=1;
 }
+static void browser_round_rect(int x,int y,int w,int h,int r,uint32_t color);
 static void tile(int x,int y,int id){
  uint32_t colors[]={RGB(67,109,221),RGB(34,165,154),RGB(126,78,209),RGB(74,100,231),RGB(56,143,189)};
  browser_round_rect(x+1,y+2,36,36,9,RGB(47,25,99));
