@@ -126,15 +126,43 @@ static uint8_t rtc(int reg){outb(0x70,(uint8_t)reg);return inb(0x71);}
 static unsigned from_bcd(unsigned b){return (b&15)+10*(b>>4);}
 static void datetime(char *s){unsigned hour=from_bcd(rtc(4)),minute=from_bcd(rtc(2)),day=from_bcd(rtc(7)),month=from_bcd(rtc(8)),year=from_bcd(rtc(9));scopy(s,"20",45);append_num(s,year,45);append(s,"/",45);append_num(s,month,45);append(s,"/",45);append_num(s,day,45);append(s," ",45);append_num(s,hour,45);append(s,":",45);if(minute<10)append(s,"0",45);append_num(s,minute,45);}
 
+/* Tiny bounded DAPP1 interpreted application format: no arbitrary native code execution.
+ * Each line is PRINT <text>, ECHO <text>, or EXIT. All file I/O is read-only.
+ * This is a first app execution milestone, not a process or security boundary. */
+static void run_dapp(const char *name){
+ int i=resolve(name);
+ if(i<0||i==(int)ROOT||entries[i].type!=1){report_error("APP FILE NOT FOUND");return;}
+ int n=fs_read_file(i,fbuf);
+ if(n<6||n>4096){report_error("APP READ FAILED / TOO LARGE");return;}
+ if(fbuf[0]!='D'||fbuf[1]!='A'||fbuf[2]!='P'||fbuf[3]!='P'||fbuf[4]!='1'||fbuf[5]!='\n'){
+  report_error("NOT A DAPP1 APPLICATION");return;
+ }
+ int pc=6,steps=0;
+ while(pc<n&&steps++<64){
+  char instruction[84];int k=0;
+  while(pc<n&&fbuf[pc]!='\n'&&k<83){char c=(char)fbuf[pc++];if(c>=32&&c<=126)instruction[k++]=c;}
+  instruction[k]=0;
+  while(pc<n&&fbuf[pc]!='\n')pc++;
+  if(pc<n)pc++;
+  if(eq(instruction,"EXIT")){report("APP EXITED");return;}
+  if(starts(instruction,"PRINT "))terminal_line(instruction+6);
+  else if(starts(instruction,"ECHO "))terminal_line(instruction+5);
+  else if(instruction[0]){report_error("APP INVALID INSTRUCTION");return;}
+ }
+ if(steps>=64)report_error("APP STEP LIMIT");
+ else report("APP FINISHED");
+}
+
 /* Genuine kernel command dispatcher, not a simulated POSIX shell. */
 static void run_command(char *command_line){
     char original[128];scopy(original,strip(command_line),sizeof(original));
     if(!original[0])return;
     char echoed[84]="DRAEVIX> ";append(echoed,original,sizeof(echoed));terminal_line(echoed);
     char *arg=original;while(*arg&&*arg!=' ')arg++;if(*arg){*arg++=0;arg=strip(arg);}else arg="";
-    if(eq(original,"help")){terminal_line("HELP CLEAR LS DIR PWD CD CAT TYPE");terminal_line("TOUCH MKDIR WRITE RM ECHO DATE");terminal_line("VER UNAME ABOUT REBOOT SHUTDOWN");terminal_line("F1 TERMINAL F2 ABOUT F3 FILES");}
+    if(eq(original,"help")){terminal_line("HELP CLEAR LS DIR PWD CD CAT TYPE");terminal_line("TOUCH MKDIR WRITE RM ECHO DATE RUN");terminal_line("VER UNAME ABOUT REBOOT SHUTDOWN");terminal_line("F1 TERMINAL F2 ABOUT F3 FILES");}
     else if(eq(original,"clear")||eq(original,"cls"))history_count=0;
     else if(eq(original,"about")||eq(original,"ver")||eq(original,"version")||eq(original,"uname"))report("DREAVIXOS GENESIS - NATIVE X86 KERNEL");
+    else if(eq(original,"run"))run_dapp(arg);
     else if(eq(original,"echo"))report(arg);
     else if(eq(original,"date")){char s[45];datetime(s);report(s);}
     else if(eq(original,"pwd")){char path[128];path_text(cwd,path,sizeof(path));report(path);}
