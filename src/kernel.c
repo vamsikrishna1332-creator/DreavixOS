@@ -28,6 +28,9 @@ typedef char entry_size_must_be_64[(sizeof(Entry)==64)?1:-1];
 extern uint8_t __bss_start, __bss_end;
 
 static volatile uint32_t *fb;
+static volatile uint32_t *screen_fb;
+#define BACKBUFFER_ADDR ((volatile uint32_t*)(uintptr_t)0x01000000)
+
 static int sw=1024,sh=768,stride=1024,pitchbytes=4096,depth=32;
 static Entry entries[ENTRY_COUNT];
 static uint8_t sector[512],fbuf[MAX_FILE];
@@ -197,7 +200,7 @@ static void draw_files(void){int x=sw/7,y=sh/9,w=sw*5/7,h=sh*7/9;frame(x,y,w,h,"
 static void draw_about(void){int x=sw/4,y=sh/4,w=sw/2,h=sh/2;frame(x,y,w,h,"ABOUT DREAVIX");text(x+24,y+68,"DREAVIXOS 3.0 GENESIS",RGB(208,163,255),2);text(x+24,y+110,"STANDALONE 32 BIT X86 KERNEL",RGB(205,228,247),1);text(x+24,y+134,"NO LINUX / NO PYTHON RUNTIME",RGB(205,228,247),1);text(x+24,y+165,"PROJECT: VAMSIKRISHNA1332-CREATOR",RGB(154,237,225),1);text(x+24,y+192,"AI ASSISTANCE: OPENAI CHATGPT",RGB(154,237,225),1);text(x+24,y+231,fs_ready?"PERSISTENT DRIVE: READY":"PERSISTENT DRIVE: UNAVAILABLE",RGB(250,214,168),1);}
 static void mouse_erase(void){if(!mouse_ready)return;for(int j=0;j<16;j++)for(int i=0;i<16;i++)if((unsigned)(mouse_x+i)<(unsigned)sw&&(unsigned)(mouse_y+j)<(unsigned)sh)pixel(mouse_x+i,mouse_y+j,cursor_cache[j*16+i]);}
 static void mouse_draw(void){if(!mouse_ready)return;for(int j=0;j<16;j++)for(int i=0;i<16;i++){int x=mouse_x+i,y=mouse_y+j;cursor_cache[j*16+i]=readpixel(x,y);}for(int j=0;j<15;j++)for(int i=0;i<13-j/2;i++)if(i==0||j==0||i==12-j/2||i<3)pixel(mouse_x+i,mouse_y+j,RGB(250,250,255));}
-static void draw(void){desktop();if(ui==1)draw_terminal();else if(ui==2)draw_about();else if(ui==3)draw_files();if(status_msg[0]){rect(0,sh-67,sw,23,RGB(42,26,95));text(16,sh-60,status_msg,RGB(248,227,255),1);}mouse_draw();}
+static void draw(void){fb=BACKBUFFER_ADDR;desktop();if(ui==1)draw_terminal();else if(ui==2)draw_about();else if(ui==3)draw_files();else if(ui==4){frame(sw/5,sh/6,sw*3/5,sh*2/3,"APPLICATIONS");text(sw/5+24,sh/6+72,"F1 TERMINAL  F3 FILES",RGB(210,245,250),2);text(sw/5+24,sh/6+110,"F2 ABOUT  ESC DESKTOP",RGB(210,245,250),2);}if(status_msg[0]){rect(0,sh-67,sw,23,RGB(42,26,95));text(16,sh-60,status_msg,RGB(248,227,255),1);}mouse_draw();fb=screen_fb;if(depth==32){for(int y=0;y<sh;y++)for(int x=0;x<sw;x++)screen_fb[y*stride+x]=BACKBUFFER_ADDR[y*stride+x];}else{for(int y=0;y<sh;y++)for(int x=0;x<sw;x++)pixel(x,y,BACKBUFFER_ADDR[y*stride+x]);}}
 static void redraw(void){draw();}
 static void open_ui(int mode){ui=mode;file_mode=0;status_msg[0]=0;redraw();}
 
@@ -216,14 +219,14 @@ static void ps2_cmd(uint8_t b){if(ps2_wait_input())outb(0x64,b);}
 static void ps2_data(uint8_t b){if(ps2_wait_input())outb(0x60,b);}
 static void mouse_send(uint8_t b){ps2_cmd(0xd4);ps2_data(b);if(ps2_wait_output())(void)inb(0x60);}
 static void mouse_init(void){ps2_cmd(0xa8);ps2_cmd(0x20);if(!ps2_wait_output())return;uint8_t b=inb(0x60);ps2_cmd(0x60);ps2_data((uint8_t)(b|2));mouse_send(0xf6);mouse_send(0xf4);mouse_ready=1;mouse_x=sw/2;mouse_y=sh/2;}
-static void mouse_click(void){int y=mouse_y,x=mouse_x;if(ui){int ox=ui==1?sw/8:ui==2?sw/4:sw/7,oy=ui==1?sh/8:ui==2?sh/4:sh/9;int ww=ui==1?sw*3/4:ui==2?sw/2:sw*5/7;if(x>ox+ww-44&&x<ox+ww&&y>=oy&&y<oy+42){open_ui(0);return;}}if(ui==0){if(x<103&&y<5*96+40){int index=y/96;if(index==0||index==4)open_ui(3);else if(index==1)open_ui(2);else open_ui(1);}else if(y>sh-45&&x>sw/2-175&&x<sw/2+176){int i=(x-(sw/2-175))/39;open_ui(i==2?3:i==4?2:1);}}else if(ui==3){int ox=sw/7,oy=sh/9,ww=sw*5/7;if(x>ox+10&&x<ox+ww-10&&y>oy+90&&y<oy+90+18*21){int list=file_top+(y-(oy+90))/21;int items[ENTRY_COUNT],count=file_list(items);if(list<count){file_sel=list;redraw();}}}}
+static void mouse_click(void){int y=mouse_y,x=mouse_x;if(ui){int ox=ui==1?sw/8:ui==2?sw/4:sw/7,oy=ui==1?sh/8:ui==2?sh/4:sh/9;int ww=ui==1?sw*3/4:ui==2?sw/2:sw*5/7;if(x>ox+ww-44&&x<ox+ww&&y>=oy&&y<oy+42){open_ui(0);return;}}if(ui==0){if(x<103&&y<5*96+40){int index=y/96;if(index==0||index==4)open_ui(3);else if(index==1)open_ui(2);else open_ui(1);}else if(y>sh-45&&x>sw/2-175&&x<sw/2+176){int i=(x-(sw/2-175))/39;if(i==0)open_ui(4);else if(i==1||i==2)open_ui(3);else if(i==3)open_ui(1);else if(i==4)open_ui(2);else {scopy(status_msg,"APP NOT INSTALLED",sizeof(status_msg));redraw();}}}else if(ui==3){int ox=sw/7,oy=sh/9,ww=sw*5/7;if(x>ox+10&&x<ox+ww-10&&y>oy+90&&y<oy+90+18*21){int list=file_top+(y-(oy+90))/21;int items[ENTRY_COUNT],count=file_list(items);if(list<count){file_sel=list;redraw();}}}}
 static void mouse_input(uint8_t b){if(mouse_bytes==0&&!(b&8))return;mouse_packet[mouse_bytes++]=b;if(mouse_bytes<3)return;mouse_bytes=0;uint8_t f=mouse_packet[0];if(f&0xc0)return;int dx=(int8_t)mouse_packet[1],dy=(int8_t)mouse_packet[2];mouse_erase();mouse_x+=dx;mouse_y-=dy;if(mouse_x<0)mouse_x=0;if(mouse_y<0)mouse_y=0;if(mouse_x>sw-16)mouse_x=sw-16;if(mouse_y>sh-16)mouse_y=sh-16;mouse_draw();int new_left=(f&1)!=0;if(new_left&&!mouse_left)mouse_click();mouse_left=new_left;}
 
 __attribute__((section(".text.entry"))) void kernel_main(Video *video){
     outb(0xe9,'K');outb(0xe9,(uint8_t)('0'+video->bpp/8));
     for(uint8_t *p=&__bss_start;p<&__bss_end;p++)*p=0;
     if((video->bpp!=32&&video->bpp!=24)||video->width<640||video->height<480){volatile uint8_t *v=(volatile uint8_t*)0xa0000;for(unsigned i=0;i<64000;i++)v[i]=(uint8_t)((i/320/8)%16);for(;;)__asm__ volatile("hlt");}
-    fb=(volatile uint32_t*)(uintptr_t)video->address;depth=video->bpp;pitchbytes=video->pitch;stride=video->pitch/4;sw=video->width;sh=video->height;
+    fb=(volatile uint32_t*)(uintptr_t)video->address;screen_fb=fb;depth=video->bpp;pitchbytes=video->pitch;stride=video->pitch/4;sw=video->width;sh=video->height;
     memzero(entries,sizeof(entries));memzero(history,sizeof(history));
     fs_ready=fs_load();outb(0xe9,fs_ready?'F':'f');
     load_wallpaper();outb(0xe9,wallpaper_loaded?'W':'w');
