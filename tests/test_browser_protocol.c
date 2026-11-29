@@ -10,8 +10,8 @@ int main(void){
  assert(drvx_ipv4_parse(p,20,&v)&&v.protocol==1);p[10]^=1;assert(!drvx_ipv4_parse(p,20,&v));
  sum=drvx_checksum(icmp,8);icmp[2]=sum>>8;icmp[3]=sum&255;assert(drvx_icmp_echo_reply(icmp,8,reply,8)==8&&reply[0]==0);
  int n=drvx_dns_query_a("example.com",123,dns,sizeof dns);assert(n>20);assert(!drvx_dns_parse(dns,n,123,&info));
- memset(dns,0,sizeof dns);dns[0]=0;dns[1]=123;dns[2]=0x81;dns[3]=0x80;dns[5]=1;dns[7]=1;dns[12]=1;dns[13]='a';dns[14]=0;dns[15]=0;dns[16]=1;dns[17]=0;dns[18]=1;dns[19]=0xc0;dns[20]=12;dns[21]=0;dns[22]=1;dns[23]=0;dns[24]=1;dns[29]=4;dns[30]=1;dns[31]=2;dns[32]=3;dns[33]=4;
- assert(drvx_dns_first_a(dns,34,123,ip)&&ip[0]==1&&ip[3]==4);
+ memset(dns,0,sizeof dns);dns[0]=0;dns[1]=123;dns[2]=0x81;dns[3]=0x80;dns[5]=1;dns[7]=1;dns[12]=1;dns[13]='a';dns[14]=0;dns[15]=0;dns[16]=1;dns[17]=0;dns[18]=1;dns[19]=0xc0;dns[20]=12;dns[21]=0;dns[22]=1;dns[23]=0;dns[24]=1;dns[30]=4;dns[31]=1;dns[32]=2;dns[33]=3;dns[34]=4;
+ assert(drvx_dns_first_a(dns,35,123,ip)&&ip[0]==1&&ip[3]==4);
  const char *http="HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n\r\n<h1>Hello</h1>";
  assert(drvx_http_parse(http,strlen(http),&h)&&h.status==200);
  char out[128];const char *html="<h1>Hello</h1><p>world &amp; friends</p>";assert(drvx_html_to_text(html,strlen(html),out,sizeof out)>0);
