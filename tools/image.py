@@ -14,7 +14,8 @@ boot = Path(sys.argv[1]).read_bytes()
 kernel = Path(sys.argv[2]).read_bytes()
 wallpaper = Path(sys.argv[3]).read_bytes()
 assert len(boot) == 512 and boot[-2:] == b'\x55\xaa', 'invalid BIOS boot sector'
-assert len(kernel) <= BOOT_SECTORS * 512, 'kernel exceeds bootloader read limit'\nassert 1 + BOOT_SECTORS < 128, 'kernel overlaps filesystem metadata'
+assert len(kernel) <= BOOT_SECTORS * 512, 'kernel exceeds bootloader read limit'
+assert 1 + BOOT_SECTORS < 128, 'kernel overlaps filesystem metadata'
 image = bytearray(IMG_SIZE)
 image[:512] = boot
 image[512:512+len(kernel)] = kernel
