@@ -10,10 +10,12 @@ image = Path('build/draevix.img').resolve()
 assert image.exists()
 with tempfile.TemporaryDirectory(prefix='dreavix-qemu-') as td:
     sockpath = os.path.join(td, 'monitor.sock')
-    screenshot = os.path.join(td, 'screen.ppm')
+    screenshot = str(Path('build/smoke.ppm').resolve())
+    debuglog = str(Path('build/boot-debug.log').resolve())
     cmd = ['qemu-system-i386', '-machine', 'pc', '-m', '128M', '-vga', 'std',
            '-display', 'none', '-monitor', f'unix:{sockpath},server=on,wait=off',
-           '-drive', f'file={image},format=raw,if=ide', '-no-reboot']
+           '-drive', f'file={image},format=raw,if=ide', '-no-reboot',
+           '-debugcon', f'file:{debuglog}', '-global', 'isa-debugcon.iobase=0xe9']
     proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
     try:
         deadline = time.monotonic()+12
@@ -45,7 +47,10 @@ with tempfile.TemporaryDirectory(prefix='dreavix-qemu-') as td:
                 if pos+2<len(rgb):
                     r,g,b=rgb[pos:pos+3]
                     if b>r and r>35 and b>100: sampled+=1
-        assert sampled>150, f'could not detect desktop purple background ({sampled} pixels)'
+        first=rgb[:3]
+        stage=Path(debuglog).read_text(errors='replace') if Path(debuglog).exists() else '(no debug log)'
+        print(f'Debug chars from boot/kernel: {stage!r}; screenshot: {width}x{height}; first_pixel={first!r}; sampled={sampled}',flush=True)
+        assert sampled>150, f'could not detect desktop purple background ({sampled} pixels); stages={stage!r}'
         print(f'PASS: QEMU rendered DreavixOS desktop at {width}x{height}; purple samples: {sampled}')
     finally:
         proc.terminate()
