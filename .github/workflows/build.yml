@@ -1,0 +1,22 @@
+name: Build standalone DreavixOS disk image
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build dependencies
+        run: sudo apt-get update && sudo apt-get install -y clang lld binutils make python3 qemu-system-x86
+      - name: Build and validate disk image
+        run: make clean && make check
+      - name: Boot and screenshot QEMU smoke test
+        run: python3 tools/qemu_smoke.py
+      - name: Upload native disk image
+        uses: actions/upload-artifact@v4
+        with:
+          name: dreavixos-genesis-raw-disk
+          path: build/draevix.img
+          retention-days: 14
