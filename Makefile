@@ -11,11 +11,11 @@ build:
 build/boot.o: src/boot.S | build
 	$(AS) --target=i386-unknown-elf -c -o $@ $<
 build/boot.bin: build/boot.o
-	$(LD) -m elf_i386 -Ttext 0x7c00 --oformat binary -o $@ $<
+	$(LD) -m elf_i386 --image-base=0 -Ttext 0x7c00 --oformat binary -o $@ $<
 build/kernel.o: src/kernel.c | build
 	$(CC) $(CFLAGS) -c -o $@ $<
 build/kernel.elf: build/kernel.o linker.ld
-	$(LD) -m elf_i386 -T linker.ld -o $@ $<
+	$(LD) -m elf_i386 --image-base=0 -T linker.ld -o $@ $<
 build/kernel.bin: build/kernel.elf
 	$(OBJCOPY) -O binary $< $@
 build/draevix.img: build/boot.bin build/kernel.bin
