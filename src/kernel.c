@@ -191,9 +191,36 @@ static void load_wallpaper(void){
     }
     wallpaper_loaded=1;
 }
-static void tile(int x,int y,int id){uint32_t colors[]={RGB(33,108,221),RGB(37,158,154),RGB(73,157,231),RGB(43,96,242),RGB(54,137,180)};rect(x,y,36,36,RGB(60,39,132));rect(x+2,y+2,32,32,colors[id%5]);if(id==0){rect(x+7,y+8,22,15,RGB(37,45,117));rect(x+12,y+25,12,3,RGB(220,229,255));}else if(id==1){rect(x+13,y+7,10,22,RGB(204,238,235));}else if(id==2){text(x+9,y+9,"A",RGB(240,250,255),2);}else if(id==3){circle(x+18,y+17,11,RGB(227,247,255));circle(x+21,y+14,9,RGB(42,99,236));}else{rect(x+7,y+10,22,19,RGB(204,247,255));rect(x+11,y+15,15,10,RGB(8,106,168));}}
-static void dock(void){rect(0,sh-44,sw,44,RGB(170,142,204));rect(0,sh-44,sw,1,RGB(193,157,235));int start=sw/2-175;for(int i=0;i<9;i++){int x=start+i*39;tile(x,sh-39,i%5);}text(13,sh-28,"D",RGB(255,255,255),2);char date[45];datetime(date);text(sw-120,sh-27,date,RGB(30,27,62),1);}
-static void desktop(void){wallpaper();const char *names[]={"COMPUTER","MANUAL","TRANSLATE","BROWSER","DREAVIX HOME"};for(int i=0;i<5;i++){int y=18+i*96;tile(32,y,i);text(10,y+44,names[i],RGB(255,255,255),1);}dock();}
+static void tile(int x,int y,int id){
+ uint32_t colors[]={RGB(67,109,221),RGB(34,165,154),RGB(126,78,209),RGB(74,100,231),RGB(56,143,189)};
+ browser_round_rect(x+1,y+2,36,36,9,RGB(47,25,99));
+ browser_round_rect(x,y,36,36,9,colors[id%5]);
+ if(id==0){rect(x+8,y+9,20,14,RGB(224,240,255));rect(x+10,y+11,16,10,RGB(41,73,142));rect(x+16,y+24,4,4,RGB(241,243,255));rect(x+12,y+28,12,2,RGB(241,243,255));}
+ else if(id==1){browser_round_rect(x+11,y+7,14,23,3,RGB(232,253,250));rect(x+14,y+11,8,2,RGB(34,165,154));}
+ else if(id==2){text(x+14,y+14,"A",RGB(255,255,255),1);}
+ else if(id==3){circle(x+18,y+18,11,RGB(229,242,255));circle(x+21,y+15,8,colors[id%5]);}
+ else{browser_round_rect(x+7,y+9,22,19,4,RGB(226,248,255));rect(x+11,y+13,14,11,RGB(56,143,189));}
+}
+static void dock(void){
+ int dw=382,dx=(sw-dw)/2,dy=sh-55;
+ browser_round_rect(dx+3,dy+4,dw,50,15,RGB(38,18,83));
+ browser_round_rect(dx,dy,dw,50,15,RGB(231,221,249));
+ for(int i=0;i<9;i++)tile(dx+15+i*39,dy+6,i%5);
+ char date[45];datetime(date);
+ browser_round_rect(sw-150,12,140,30,10,RGB(58,33,114));
+ text(sw-141,23,date,RGB(244,234,255),1);
+}
+static void desktop(void){
+ wallpaper();
+ const char *names[]={"COMPUTER","MANUAL","TRANSLATE","BROWSER","DREAVIX HOME"};
+ for(int i=0;i<5;i++){
+  int y=18+i*96;
+  browser_round_rect(18,y-5,100,82,12,RGB(61,30,123));
+  tile(48,y,i);
+  text(24,y+46,names[i],RGB(255,255,255),1);
+ }
+ dock();
+}
 static void frame(int x,int y,int w,int h,const char *title){rect(x,y,w,h,RGB(27,18,59));rect(x,y,w,39,RGB(91,31,158));outline(x,y,w,h,RGB(143,82,200));text(x+17,y+12,title,RGB(248,245,255),2);text(x+w-34,y+12,"X",RGB(255,154,178),2);}
 static void draw_terminal(void){int x=sw/8,y=sh/8,w=sw*3/4,h=sh*3/4;frame(x,y,w,h,"DREAVIX TERMINAL");text(x+18,y+52,"NATIVE COMMAND CONSOLE  -  TYPE HELP",RGB(107,242,211),1);int rows=(h-132)/17;if(rows>19)rows=19;int start=history_count-rows;if(start<0)start=0;for(int j=start;j<history_count;j++)text(x+18,y+75+(j-start)*17,history[j],RGB(227,216,249),1);char prompt[146]="DREAVIX> ";append(prompt,command,sizeof(prompt));text(x+18,y+h-33,prompt,RGB(128,241,199),1);}
 static int file_list(int *items){int count=0;for(int i=0;i<ENTRY_COUNT;i++)if(entries[i].used&&entries[i].parent==cwd)items[count++]=i;return count;}
@@ -290,7 +317,7 @@ static void ps2_cmd(uint8_t b){if(ps2_wait_input())outb(0x64,b);}
 static void ps2_data(uint8_t b){if(ps2_wait_input())outb(0x60,b);}
 static void mouse_send(uint8_t b){ps2_cmd(0xd4);ps2_data(b);if(ps2_wait_output())(void)inb(0x60);}
 static void mouse_init(void){ps2_cmd(0xa8);ps2_cmd(0x20);if(!ps2_wait_output())return;uint8_t b=inb(0x60);ps2_cmd(0x60);ps2_data((uint8_t)(b|2));mouse_send(0xf6);mouse_send(0xf4);mouse_ready=1;mouse_x=sw/2;mouse_y=sh/2;}
-static void mouse_click(void){int y=mouse_y,x=mouse_x;if(ui){int ox=ui==1?sw/8:ui==2?sw/4:ui==4?sw/14:sw/7,oy=ui==1?sh/8:ui==2?sh/4:ui==4?sh/16:sh/9;int ww=ui==1?sw*3/4:ui==2?sw/2:ui==4?sw*6/7:sw*5/7;if(x>ox+ww-44&&x<ox+ww&&y>=oy&&y<oy+42){open_ui(0);return;}}if(ui==0){if(x<103&&y<5*96+40){int index=y/96;if(index==0||index==4)open_ui(3);else if(index==1)open_ui(2);else if(index==3)open_ui(4);else open_ui(1);}else if(y>sh-45&&x>sw/2-175&&x<sw/2+176){int i=(x-(sw/2-175))/39;open_ui(i==2?3:i==3?4:i==4?2:1);}}else if(ui==4){int ox=sw/14,oy=sh/16,ww=sw*6/7;if(ww<590){ox=12;ww=sw-24;}if(y>=oy+64&&y<oy+102){if(x>=ox+151&&x<ox+ww-72){browser_edit=1;}else if(x>=ox+16&&x<ox+54&&browser_pos>0){browser_pos--;scopy(browser_url,browser_history[browser_pos],sizeof(browser_url));}else if(x>=ox+59&&x<ox+97&&browser_pos+1<browser_count){browser_pos++;scopy(browser_url,browser_history[browser_pos],sizeof(browser_url));}else if(x>=ox+102&&x<ox+140){browser_navigate();}else if(x>=ox+ww-62&&x<ox+ww-18){browser_navigate();}redraw();}}else if(ui==3){int ox=sw/7,oy=sh/9,ww=sw*5/7;if(x>ox+10&&x<ox+ww-10&&y>oy+90&&y<oy+90+18*21){int list=file_top+(y-(oy+90))/21;int items[ENTRY_COUNT],count=file_list(items);if(list<count){file_sel=list;redraw();}}}}
+static void mouse_click(void){int y=mouse_y,x=mouse_x;if(ui){int ox=ui==1?sw/8:ui==2?sw/4:ui==4?sw/14:sw/7,oy=ui==1?sh/8:ui==2?sh/4:ui==4?sh/16:sh/9;int ww=ui==1?sw*3/4:ui==2?sw/2:ui==4?sw*6/7:sw*5/7;if(x>ox+ww-44&&x<ox+ww&&y>=oy&&y<oy+42){open_ui(0);return;}}if(ui==0){if(x<120&&y<5*96+40){int index=y/96;if(index==0||index==4)open_ui(3);else if(index==1)open_ui(2);else if(index==3)open_ui(4);else open_ui(1);}else if(y>sh-55&&x>sw/2-176&&x<sw/2+176){int i=(x-(sw/2-176)-15)/39;if(i<0||i>8)return;open_ui(i==2?3:i==3?4:i==4?2:1);}}else if(ui==4){int ox=sw/14,oy=sh/16,ww=sw*6/7;if(ww<590){ox=12;ww=sw-24;}if(y>=oy+64&&y<oy+102){if(x>=ox+151&&x<ox+ww-72){browser_edit=1;}else if(x>=ox+16&&x<ox+54&&browser_pos>0){browser_pos--;scopy(browser_url,browser_history[browser_pos],sizeof(browser_url));}else if(x>=ox+59&&x<ox+97&&browser_pos+1<browser_count){browser_pos++;scopy(browser_url,browser_history[browser_pos],sizeof(browser_url));}else if(x>=ox+102&&x<ox+140){browser_navigate();}else if(x>=ox+ww-62&&x<ox+ww-18){browser_navigate();}redraw();}}else if(ui==3){int ox=sw/7,oy=sh/9,ww=sw*5/7;if(x>ox+10&&x<ox+ww-10&&y>oy+90&&y<oy+90+18*21){int list=file_top+(y-(oy+90))/21;int items[ENTRY_COUNT],count=file_list(items);if(list<count){file_sel=list;redraw();}}}}
 static void mouse_input(uint8_t b){if(mouse_bytes==0&&!(b&8))return;mouse_packet[mouse_bytes++]=b;if(mouse_bytes<3)return;mouse_bytes=0;uint8_t f=mouse_packet[0];if(f&0xc0)return;int dx=(int8_t)mouse_packet[1],dy=(int8_t)mouse_packet[2];mouse_erase();mouse_x+=dx;mouse_y-=dy;if(mouse_x<0)mouse_x=0;if(mouse_y<0)mouse_y=0;if(mouse_x>sw-16)mouse_x=sw-16;if(mouse_y>sh-16)mouse_y=sh-16;mouse_draw();int new_left=(f&1)!=0;if(new_left&&!mouse_left)mouse_click();mouse_left=new_left;}
 
 __attribute__((section(".text.entry"))) void kernel_main(Video *video){
